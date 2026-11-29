@@ -172,6 +172,8 @@
   .field label{display:block;font-size:12px;font-weight:600;color:var(--ink-2);margin-bottom:7px}
   .field label.status-label{display:flex;align-items:center;gap:8px;cursor:pointer;margin-bottom:0}
   .field label.status-label input{accent-color:var(--brand);width:15px;height:15px;flex:none}
+  .field label.status-label.readonly{cursor:default;color:var(--ink-3)}
+  .field label.status-label.readonly input{cursor:not-allowed;opacity:.55}
   .field .hint{font-weight:400;color:var(--ink-3);font-size:11px;margin-left:5px}
   .field input[type=text],.field input[type=datetime-local],.field input[type=number],.field select{
     width:100%;border:1px solid var(--line);border-radius:9px;padding:9px 11px;font-size:13px;outline:none;background:var(--surface)
@@ -705,8 +707,8 @@ function refreshBoth(){
 }
 // 编辑面板里修改完成状态：叶子任务可自由切换；父任务按子任务级联判定
 function setStatusCascade(t, done){
+  if(!isLeaf(t)) return false;
   if(done){
-    if(!isLeaf(t)) return false;
     t.status="done"; t.completedAt=Date.now();
     let p=t.parentId;
     while(p){
@@ -735,7 +737,7 @@ function openEdit(id){
   openDrawer("任务信息", `
     <div class="note">层级路径：${esc(path)}</div>
     <div class="field"><label>任务标题</label><input type="text" id="fTitle" maxlength="200" value="${esc(t.title)}"><div class="err" id="eTitle"></div></div>
-    <div class="field"><label class="status-label"><input type="checkbox" id="fDone" ${t.status==="done"?"checked":""}><span>已完成</span><span class="hint">取消勾选可恢复为待处理</span></label><div class="err" id="eDone"></div></div>
+    <div class="field"><label class="status-label${isLeaf(t)?"":" readonly"}"><input type="checkbox" id="fDone" ${t.status==="done"?"checked":""} ${isLeaf(t)?"":"disabled"}><span>已完成</span><span class="hint">${isLeaf(t)?"取消勾选可恢复为待处理":"由子任务完成情况自动判定，不可直接修改"}</span></label><div class="err" id="eDone"></div></div>
     <div class="field"><label>截止时间<span class="hint">留空表示无期限</span></label><input type="datetime-local" id="fDue" value="${t.dueAt?t.dueAt+"T09:00":""}"><div class="err" id="eDue"></div></div>
     <div class="field"><label>优先级<span class="hint">数值越大任务次序越靠前</span></label><div class="score-row"><input type="range" id="fScore" min="0" max="10" step="1" value="${t.customScore}"><span class="score-val" id="scoreVal">${t.customScore}</span></div></div>
     <div class="field"><label>前置任务<span class="hint">全部完成后本任务才可执行</span></label><div class="opt-list" id="depList">${depOpts||'<div class="opt" style="color:var(--ink-3)">暂无可选任务</div>'}</div><div class="err" id="eDep"></div></div>
@@ -761,12 +763,11 @@ function openEdit(id){
     const title = $("#fTitle").value.trim();
     const dueRaw = $("#fDue").value;
     const deps = [...document.querySelectorAll("#depList input:checked")].map(el=>el.value);
-    const wantDone = $("#fDone").checked;
     const wasDone = t.status==="done";
+    const wantDone = isLeaf(t) ? $("#fDone").checked : wasDone;
     $("#eTitle").textContent = ""; $("#eDone").textContent=""; $("#eDue").textContent=""; $("#eDep").textContent="";
     if(!title){ $("#eTitle").textContent="标题不能为空"; return; }
     if(title.length>200){ $("#eTitle").textContent="标题不能超过 200 字"; return; }
-    if(wantDone && !isLeaf(t)){ $("#eDone").textContent="请先完成其全部子任务"; return; }
     if(dueRaw && dayDiff(dueRaw.slice(0,10))<0){ $("#eDue").textContent="请输入有效的未来时间"; return; }
     if(deps.includes(id)){ $("#eDep").textContent="任务不能依赖自己"; return; }
     const findsCycle = (start, target, seen=new Set())=>{
