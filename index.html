@@ -103,6 +103,13 @@
   .mini-btn.primary{color:var(--brand);font-weight:600}
   .mini-btn.danger{color:var(--danger)}
   .prog-empty{font-size:12px;color:var(--ink-3);padding:4px 0 10px}
+  .progress-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+  .prog-count{font-weight:400;color:var(--ink-3);margin-left:4px}
+  .prog-fold,.prog-more{font-size:11px;color:var(--ink-3);padding:2px 3px}
+  .prog-fold:hover,.prog-more:hover{color:var(--brand)}
+  .prog-more{display:block;margin:2px 0 0 4px}
+  .progress-sec.collapsed .sec-label{margin-bottom:0}
+  .progress-sec.collapsed .prog-body{display:none}
   .progress-input-row{display:flex;gap:8px;margin-top:12px}
   .progress-input-row input{flex:1;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:12.5px;outline:none;background:var(--surface);min-width:0}
   .progress-input-row input:focus{border-color:var(--brand)}
@@ -126,18 +133,22 @@
   .page-head h1{font-size:20px;font-weight:700}
   .back-btn{font-size:12.5px;color:var(--brand);padding:6px 11px;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
   .back-btn:hover{border-color:var(--brand)}
-  .tree-row{display:flex;align-items:center;gap:8px;padding:11px 13px;border-bottom:1px solid var(--line-2);font-size:13px;cursor:pointer;background:var(--surface)}
-  .tree-row:first-child{border-radius:9px 9px 0 0}
-  .tree-row:hover{background:#fafbfe}
-  .tree-row .indent{flex:none}
-  .tree-row .state{width:14px;flex:none;text-align:center;color:var(--ink-3);font-size:11px}
-  .tree-row.done .tree-title{color:var(--ink-3);text-decoration:line-through}
-  .tree-row .tree-title{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .tree-row .tag{font-size:10px;color:var(--ink-3);flex:none}
-  .tree-row .tag.blocked{color:#7a5cc4}
-  .tree-row .tag.leaf{color:var(--ok)}
-  .tree-row .tag.parent{color:var(--warn)}
-  .tree-wrap{border:1px solid var(--line);border-radius:9px;overflow:hidden}
+  .all-table{width:100%;border-collapse:collapse;font-size:12.5px;background:var(--surface);border:1px solid var(--line);border-radius:9px;overflow:hidden}
+  .all-table th{text-align:left;font-size:11px;font-weight:600;color:var(--ink-3);padding:10px 12px;background:var(--bg);border-bottom:1px solid var(--line);white-space:nowrap}
+  .all-table td{padding:10px 12px;border-bottom:1px solid var(--line-2);color:var(--ink-2);vertical-align:middle}
+  .all-table tbody tr:last-child td{border-bottom:none}
+  .all-table tbody tr{cursor:pointer}
+  .all-table tbody tr:hover{background:#fafbfe}
+  .all-table .num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .all-table .task-cell{display:flex;align-items:center;gap:8px;min-width:220px}
+  .all-table .indent{flex:none}
+  .all-table .state{width:14px;flex:none;text-align:center;color:var(--ink-3);font-size:11px}
+  .all-table tr.done .task-title{color:var(--ink-3);text-decoration:line-through}
+  .all-table .task-title{flex:1;min-width:0;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .all-table .tag{font-size:10px;color:var(--ink-3);flex:none}
+  .all-table .tag.blocked{color:#7a5cc4}
+  .all-table .tag.leaf{color:var(--ok)}
+  .all-table .tag.parent{color:var(--warn)}
 
   /* 居中弹窗 */
   .mask{position:fixed;inset:0;background:rgba(20,24,40,.28);opacity:0;pointer-events:none;transition:.2s;z-index:20}
@@ -385,7 +396,8 @@ const dueTodayCount = () => tasks.filter(x=>x.status!=="done" && dayDiff(x.dueAt
 
 /* ---------- 通用 UI ---------- */
 let selectedId = null;
-let editingProgressId = null;
+const progressCollapsed = new Set();
+const progressShowAll = new Set();
 
 function esc(s){ return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
 function toast(msg, undo){
@@ -428,11 +440,6 @@ function render(){
   const list = pool();
   const top3 = list.slice(0,3);
   if(!top3.some(t=>t.id===selectedId)) selectedId = top3.length ? top3[0].id : null;
-  if(editingProgressId){
-    const sel = top3.find(t=>t.id===selectedId);
-    if(!sel || !(sel.progress||[]).some(p=>p.id===editingProgressId)) editingProgressId = null;
-  }
-
   $("#statAll").textContent = tasks.filter(t=>t.status!=="done").length;
   $("#statDue").textContent = dueTodayCount();
 
@@ -487,34 +494,79 @@ function scoreParts(t){
   return parts.join("|");
 }
 const SCORE_LEGEND = `<div class="score-legend"><b>D</b> 截止时间 · <b>P</b> 优先级 · <b>S</b> 搁置时长（D+P+S 为基础分）· <b>I</b> 来自父任务的提升 · <b>T</b> 解锁后继任务的传导（出现 I/T 时取其中最高分排序）</div>`;
-function progressHTML(t){
-  const ps = t.progress || [];
-  let h = `<div class="progress-sec"><div class="sec-label">进展</div>`;
-  if(ps.length){
-    h += `<div class="timeline">`;
-    ps.slice().sort((a,b)=>a.createdAt-b.createdAt).forEach(p=>{
-      const d = new Date(p.createdAt);
-      const ts = `${d.getMonth()+1}月${d.getDate()}日 ${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`;
-      if(editingProgressId===p.id){
-        h += `<div class="tl-item"><div class="tl-dot"></div><div class="tl-body">
-          <div class="tl-time">${ts}${p.updatedAt?' · 已编辑':''}</div>
-          <textarea class="prog-edit-input" id="progEditInput">${esc(p.text)}</textarea>
-          <div class="tl-actions"><button class="mini-btn primary" data-act="saveProg" data-id="${p.id}">保存</button><button class="mini-btn" data-act="cancelProg">取消</button><button class="mini-btn danger" data-act="delProg" data-id="${p.id}">删除</button></div>
-        </div></div>`;
-      } else {
-        h += `<div class="tl-item"><div class="tl-dot"></div><div class="tl-body">
-          <div class="tl-time">${ts}${p.updatedAt?' · 已编辑':''}</div>
-          <div class="tl-text">${esc(p.text)}</div>
-          <button class="tl-edit" data-edit-prog="${p.id}">编辑</button>
-        </div></div>`;
-      }
-    });
-    h += `</div>`;
-  } else {
-    h += `<div class="prog-empty">还没有进展记录</div>`;
+function progressHTML(t, scope){
+  const all = (t.progress||[]).slice().sort((a,b)=>a.createdAt-b.createdAt);
+  const collapsed = progressCollapsed.has(t.id);
+  const showAll = progressShowAll.has(t.id);
+  const shown = showAll ? all : all.slice(-3);
+  const hidden = all.length - shown.length;
+  const items = shown.map(p=>{
+    const d = new Date(p.createdAt);
+    const ts = `${d.getMonth()+1}月${d.getDate()}日 ${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`;
+    const stamp = `${ts}${p.updatedAt?' · 已编辑':''}`;
+    return `<div class="tl-item" data-pid="${p.id}"><div class="tl-dot"></div><div class="tl-body">
+      <div class="tl-view">
+        <div class="tl-time">${stamp}</div>
+        <div class="tl-text">${esc(p.text)}</div>
+        <button class="tl-edit" data-act="editProg" data-id="${p.id}">编辑</button>
+      </div>
+      <div class="tl-form hidden">
+        <div class="tl-time">${stamp}</div>
+        <textarea class="prog-edit-input" data-role="editInput">${esc(p.text)}</textarea>
+        <div class="tl-actions"><button class="mini-btn primary" data-act="saveProg" data-id="${p.id}">保存</button><button class="mini-btn" data-act="cancelProg" data-id="${p.id}">取消</button><button class="mini-btn danger" data-act="delProg" data-id="${p.id}">删除</button></div>
+      </div>
+    </div></div>`;
+  }).join("");
+  const more = hidden>0
+    ? `<button class="prog-more" data-act="moreProg">展开全部 ${all.length} 条 ▾</button>`
+    : (showAll && all.length>3 ? `<button class="prog-more" data-act="lessProg">收起至最近 3 条 ▴</button>` : "");
+  return `<div class="progress-sec${collapsed?" collapsed":""}" data-scope="${scope}">
+    <div class="sec-label progress-head"><span>进展${all.length?`<span class="prog-count">${all.length} 条</span>`:""}</span><button class="prog-fold" data-act="foldProg">${collapsed?"展开 ▾":"折叠 ▴"}</button></div>
+    <div class="prog-body">
+      ${all.length?`<div class="timeline">${items}</div>`:`<div class="prog-empty">还没有进展记录</div>`}
+      ${more}
+      <div class="progress-input-row"><input type="text" class="prog-input" maxlength="500" placeholder="记录一条进展…"><button class="btn btn-primary" data-act="addProg">添加</button></div>
+    </div>
+  </div>`;
+}
+function progressSection(scope){
+  return document.querySelector(`.progress-sec[data-scope="${scope}"]`);
+}
+function refreshProgress(t, scope){
+  const sec = progressSection(scope); if(!sec) return;
+  sec.outerHTML = progressHTML(t, scope);
+  bindProgressEvents(t, scope);
+}
+function setProgEditing(sec, pid){
+  sec.querySelectorAll(".tl-item").forEach(item=>{
+    const on = item.dataset.pid===pid;
+    item.querySelector(".tl-view").classList.toggle("hidden", on);
+    item.querySelector(".tl-form").classList.toggle("hidden", !on);
+  });
+  if(pid){
+    const ta = sec.querySelector(`.tl-item[data-pid="${pid}"] .prog-edit-input`);
+    if(ta) ta.focus();
   }
-  h += `<div class="progress-input-row"><input type="text" id="progressInput" maxlength="500" placeholder="记录一条进展…"><button class="btn btn-primary" id="addProgress">添加</button></div></div>`;
-  return h;
+}
+function bindProgressEvents(t, scope){
+  const sec = progressSection(scope); if(!sec) return;
+  sec.querySelectorAll("[data-act]").forEach(el=>{
+    el.onclick = ()=>{
+      const act = el.dataset.act, pid = el.dataset.id;
+      if(act==="foldProg"){
+        if(progressCollapsed.has(t.id)) progressCollapsed.delete(t.id); else progressCollapsed.add(t.id);
+        refreshProgress(t, scope);
+      } else if(act==="moreProg"){ progressShowAll.add(t.id); refreshProgress(t, scope); }
+      else if(act==="lessProg"){ progressShowAll.delete(t.id); refreshProgress(t, scope); }
+      else if(act==="editProg"){ setProgEditing(sec, pid); }
+      else if(act==="cancelProg"){ setProgEditing(sec, null); }
+      else if(act==="saveProg"){ saveProgress(t.id, pid, scope); }
+      else if(act==="delProg"){ deleteProgress(t.id, pid, scope); }
+      else if(act==="addProg"){ addProgress(t.id, scope); }
+    };
+  });
+  const input = sec.querySelector(".prog-input");
+  if(input) input.addEventListener("keydown", e=>{ if(e.key==="Enter") addProgress(t.id, scope); });
 }
 function cardHTML(t, i, expanded){
   const rank = i+1;
@@ -527,7 +579,7 @@ function cardHTML(t, i, expanded){
       ${crumbLine(t)}
       <div class="detail-title">${esc(t.title)}</div>
       ${tagsHTML(t)}
-      ${progressHTML(t)}
+      ${progressHTML(t,"home")}
       <div class="actions">
         <button class="btn btn-primary" id="actDone">做完了</button>
         <button class="btn btn-ghost" id="actSkip">换一个</button>
@@ -554,53 +606,40 @@ function bindCardEvents(list){
   $("#actDecompose").onclick = ()=>openDecompose(t.id);
   $("#actEdit").onclick = ()=>openEdit(t.id);
 
-  const pin = $("#progressInput");
-  if(pin){
-    pin.addEventListener("keydown", e=>{ if(e.key==="Enter") addProgress(t.id); });
-    $("#addProgress").onclick = ()=>addProgress(t.id);
-  }
-  document.querySelectorAll("[data-edit-prog]").forEach(el=>{
-    el.onclick = ()=>{ editingProgressId = el.dataset.editProg; render(); const ta=$("#progEditInput"); if(ta){ta.focus();} };
-  });
-  document.querySelectorAll("[data-act]").forEach(el=>{
-    el.onclick = ()=>{
-      const act = el.dataset.act;
-      if(act==="saveProg") saveProgress(t.id, el.dataset.id);
-      else if(act==="cancelProg"){ editingProgressId=null; render(); }
-      else if(act==="delProg") deleteProgress(t.id, el.dataset.id);
-    };
-  });
+  bindProgressEvents(t, "home");
 }
 function selectTask(id){
   selectedId = (selectedId===id) ? null : id;
-  editingProgressId = null;
   render();
 }
 
 /* ---------- 进展 ---------- */
-function addProgress(id){
+function addProgress(id, scope){
   const t = byId(id); if(!t) return;
-  const v = $("#progressInput").value.trim();
+  const sec = progressSection(scope); if(!sec) return;
+  const v = sec.querySelector(".prog-input").value.trim();
   if(!v){ toast("写点进展吧"); return; }
   t.progress.push({id:uid(), text:v, createdAt:Date.now()});
   if(!save()) return;
-  render(); toast("进展已记录");
+  refreshProgress(t, scope); toast("进展已记录");
 }
-function saveProgress(id, pid){
+function saveProgress(id, pid, scope){
   const t = byId(id); if(!t) return;
   const p = t.progress.find(x=>x.id===pid); if(!p) return;
-  const v = $("#progEditInput").value.trim();
+  const sec = progressSection(scope); if(!sec) return;
+  const ta = sec.querySelector(`.tl-item[data-pid="${pid}"] .prog-edit-input`);
+  if(!ta) return;
+  const v = ta.value.trim();
   if(!v){ toast("内容不能为空"); return; }
   p.text = v; p.updatedAt = Date.now();
-  editingProgressId = null;
   if(!save()) return;
-  render(); toast("已更新");
+  refreshProgress(t, scope); toast("已更新");
 }
-function deleteProgress(id, pid){
+function deleteProgress(id, pid, scope){
   const t = byId(id); if(!t) return;
   t.progress = t.progress.filter(x=>x.id!==pid);
   if(!save()) return;
-  render(); toast("已删除");
+  refreshProgress(t, scope); toast("已删除");
 }
 
 /* ---------- F3 处置动作 ---------- */
@@ -700,9 +739,11 @@ function openEdit(id){
     <div class="field"><label>截止时间<span class="hint">留空表示无期限</span></label><input type="datetime-local" id="fDue" value="${t.dueAt?t.dueAt+"T09:00":""}"><div class="err" id="eDue"></div></div>
     <div class="field"><label>优先级<span class="hint">数值越大任务次序越靠前</span></label><div class="score-row"><input type="range" id="fScore" min="0" max="10" step="1" value="${t.customScore}"><span class="score-val" id="scoreVal">${t.customScore}</span></div></div>
     <div class="field"><label>前置任务<span class="hint">全部完成后本任务才可执行</span></label><div class="opt-list" id="depList">${depOpts||'<div class="opt" style="color:var(--ink-3)">暂无可选任务</div>'}</div><div class="err" id="eDep"></div></div>
+    ${progressHTML(t,"edit")}
     <div class="save-row"><button class="btn btn-primary" id="saveEdit">保存</button><button class="btn btn-ghost" id="cancelEdit">取消</button></div>
     <div class="sub-actions" style="margin-top:18px"><button class="sub-btn" id="gotoDecompose">分解子任务</button><button class="sub-btn" id="gotoMove">移动到…</button></div>
     <button class="danger-link" id="deleteTask">删除此任务</button>`);
+  bindProgressEvents(t, "edit");
   $("#fScore").oninput = e => $("#scoreVal").textContent = e.target.value;
   $("#cancelEdit").onclick = closeDrawer;
   $("#gotoDecompose").onclick = ()=>openDecompose(id);
@@ -819,13 +860,16 @@ function renderAllPage(){
   const roots = tasks.filter(t=>!t.parentId);
   $("#allContent").innerHTML = `
     <div class="note">共 ${tasks.length} 项，其中已完成 ${done} 项。点击任意任务可编辑。</div>
-    <div class="tree-wrap">${roots.map(r=>rowHTML(r,0)).join("")}</div>
+    <table class="all-table">
+      <thead><tr><th>任务</th><th>状态</th><th>截止时间</th><th class="num">优先级</th><th class="num">排序分</th></tr></thead>
+      <tbody>${roots.map(r=>rowHTML(r,0)).join("")}</tbody>
+    </table>
     <button class="btn btn-ghost" id="addTask" style="margin-top:18px;width:100%">＋ 新建任务</button>`;
   $("#addTask").onclick = ()=>{
     const title = prompt("输入任务标题");
     if(title && title.trim()){ tasks.push(normalize({title:title.trim(),createdAt:Date.now()})); save(); renderAllPage(); toast("已添加"); }
   };
-  document.querySelectorAll(".tree-row").forEach(el=>{ el.onclick = ()=>openEdit(el.dataset.id); });
+  document.querySelectorAll(".all-table tbody tr[data-id]").forEach(el=>{ el.onclick = ()=>openEdit(el.dataset.id); });
 }
 function rowHTML(t, depth){
   const kids = childrenOf(t.id);
@@ -835,11 +879,14 @@ function rowHTML(t, depth){
   else if(isBlocked(t)) tag = `<span class="tag blocked">等待前置</span>`;
   else tag = `<span class="tag leaf">可执行</span>`;
   if(t.deferDate===todayStr()) tag += `<span class="tag">今天不做</span>`;
-  return `<div class="tree-row ${t.status==='done'?'done':''}" data-id="${t.id}">
-    <span class="indent" style="width:${depth*16}px"></span>
-    <span class="state">${t.status==="done"?"✓":"○"}</span>
-    <span class="tree-title">${esc(t.title)}</span>${tag}
-  </div>` + kids.map(c=>rowHTML(c,depth+1)).join("");
+  const due = t.dueAt ? (dayDiff(t.dueAt)===0 ? "今天到期" : t.dueAt) : "—";
+  return `<tr class="${t.status==='done'?'done':''}" data-id="${t.id}">
+    <td><div class="task-cell"><span class="indent" style="width:${depth*16}px"></span><span class="state">${t.status==="done"?"✓":"○"}</span><span class="task-title">${esc(t.title)}</span>${tag}</div></td>
+    <td>${t.status==="done"?"已完成":"待处理"}</td>
+    <td>${due}</td>
+    <td class="num">${t.customScore}</td>
+    <td class="num" title="${scoreParts(t)}">${effectiveScore(t)}</td>
+  </tr>` + kids.map(c=>rowHTML(c,depth+1)).join("");
 }
 
 /* ---------- F6 数据导出导入 ---------- */
