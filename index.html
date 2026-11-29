@@ -133,7 +133,12 @@
   .page-head h1{font-size:20px;font-weight:700}
   .back-btn{font-size:12.5px;color:var(--brand);padding:6px 11px;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
   .back-btn:hover{border-color:var(--brand)}
-  .all-table{width:100%;border-collapse:collapse;font-size:12.5px;background:var(--surface);border:1px solid var(--line);border-radius:9px;overflow:hidden}
+  .all-table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:12.5px;background:var(--surface);border:1px solid var(--line);border-radius:9px;overflow:hidden}
+  .all-table col.c-task{width:auto}
+  .all-table col.c-state{width:88px}
+  .all-table col.c-due{width:150px}
+  .all-table col.c-score{width:96px}
+  .all-table col.c-sort{width:88px}
   .all-table th{text-align:left;font-size:11px;font-weight:600;color:var(--ink-3);padding:10px 12px;background:var(--bg);border-bottom:1px solid var(--line);white-space:nowrap}
   .all-table td{padding:10px 12px;border-bottom:1px solid var(--line-2);color:var(--ink-2);vertical-align:middle}
   .all-table tbody tr:last-child td{border-bottom:none}
@@ -149,10 +154,10 @@
   .all-table .tag.blocked{color:#7a5cc4}
   .all-table .tag.leaf{color:var(--ok)}
   .all-table .tag.parent{color:var(--warn)}
-  .all-table td.editable{cursor:text}
+  .all-table td.editable{cursor:text;position:relative}
   .all-table td.editable:hover{background:#f0f4ff;box-shadow:inset 0 0 0 1px var(--line)}
-  .all-table td.editable:hover::after{content:"✎";font-size:10px;color:var(--ink-3);margin-left:5px}
-  .quick-input{width:100%;font:inherit;font-size:12px;padding:3px 5px;border:1px solid var(--brand);border-radius:5px;background:var(--surface);color:var(--ink);font-variant-numeric:tabular-nums}
+  .quick-input{display:block;width:100%;min-width:0;box-sizing:border-box;font:inherit;font-size:12px;padding:3px 5px;border:1px solid var(--brand);border-radius:5px;background:var(--surface);color:var(--ink);font-variant-numeric:tabular-nums}
+  .all-table .num .quick-input{text-align:right}
   .quick-input:focus{outline:none}
 
   /* 居中弹窗 */
@@ -867,6 +872,7 @@ function renderAllPage(){
   $("#allContent").innerHTML = `
     <div class="note">共 ${tasks.length} 项，其中已完成 ${done} 项。点击任一行编辑任务；点击截止时间或优先级可直接修改。</div>
     <table class="all-table">
+      <colgroup><col class="c-task"><col class="c-state"><col class="c-due"><col class="c-score"><col class="c-sort"></colgroup>
       <thead><tr><th>任务</th><th>状态</th><th>截止时间</th><th class="num">优先级</th><th class="num">排序分</th></tr></thead>
       <tbody>${roots.map(r=>rowHTML(r,0)).join("")}</tbody>
     </table>
