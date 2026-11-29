@@ -491,7 +491,7 @@ function scoreParts(t){
   const parts = [`D${due}`, `P${custom}`, `S${stale}`];
   if(anc > self) parts.push(`I${anc}`);
   if(dep > Math.max(self, anc)) parts.push(`T${dep}`);
-  return parts.join("|");
+  return parts.join(" | ");
 }
 const SCORE_LEGEND = `<div class="score-legend"><b>D</b> 截止时间 · <b>P</b> 优先级 · <b>S</b> 搁置时长（D+P+S 为基础分）· <b>I</b> 来自父任务的提升 · <b>T</b> 解锁后继任务的传导（出现 I/T 时取其中最高分排序）</div>`;
 function progressHTML(t, scope){
