@@ -18,9 +18,9 @@
     font-family:system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
     font-size:14px; line-height:1.6; -webkit-font-smoothing:antialiased;
   }
-  button,input,select{font:inherit;color:inherit}
+  button,input,select,textarea{font:inherit;color:inherit}
   button{cursor:pointer;border:none;background:none}
-  .app{max-width:720px;margin:0 auto;padding:40px 24px 64px}
+  .app,.page{max-width:720px;margin:0 auto;padding:40px 24px 64px}
 
   /* 品牌行 */
   .brand-row{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:22px}
@@ -32,102 +32,139 @@
   .tool-btn:hover{background:var(--line-2);color:var(--ink)}
 
   /* 捕捉框 */
-  .capture{position:relative;margin-bottom:30px}
+  .capture{position:relative;margin-bottom:26px}
   .capture input{
     width:100%;background:var(--surface);border:1px solid var(--line);border-radius:12px;
     padding:14px 16px;font-size:15px;outline:none;transition:.15s;box-shadow:var(--shadow);
   }
   .capture input:focus{border-color:var(--brand);box-shadow:0 0 0 3px var(--brand-soft)}
   .capture input::placeholder{color:var(--ink-3)}
-  .capture-hint{position:absolute;right:13px;top:50%;transform:translateY(-50%);font-size:11px;color:var(--ink-3);pointer-events:none;opacity:0;transition:.15s}
-  .capture input:focus~.capture-hint{opacity:1}
   .capture-msg{font-size:12px;color:var(--danger);margin-top:7px;padding-left:2px;min-height:17px}
 
-  /* 焦点卡 */
-  .focus-card{
+  /* 任务卡列表 */
+  .task-list{display:flex;flex-direction:column;gap:11px}
+  .task-card{
     background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
-    box-shadow:var(--shadow);padding:26px 26px 20px;position:relative;overflow:hidden;
+    box-shadow:var(--shadow);padding:18px 20px;transition:.15s;
   }
-  .focus-card::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--brand)}
-  .card-headline{font-size:11px;font-weight:600;color:var(--brand);letter-spacing:1.2px;margin-bottom:16px;display:flex;align-items:center;gap:6px}
-  .card-headline::before{content:"";width:5px;height:5px;background:var(--brand);border-radius:50%}
-  .crumbs{font-size:11px;color:var(--ink-3);margin-bottom:7px;display:flex;gap:5px;align-items:center;flex-wrap:wrap}
-  .crumbs b{font-weight:500;color:var(--ink-2)}
-  .crumbs .sep{color:var(--line)}
-  .focus-title{font-size:23px;font-weight:650;line-height:1.4;margin-bottom:13px;word-break:break-word}
-  .chips{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:14px}
+  .task-card.collapsed{cursor:pointer;padding:14px 18px}
+  .task-card.collapsed:hover{border-color:#c9d3e6}
+  .task-card.selected{border-color:#b9cdfb;box-shadow:0 0 0 3px var(--brand-soft),var(--shadow)}
+  .card-top{display:flex;align-items:center;gap:11px}
+  .card-rank{
+    font-size:11px;font-weight:700;color:var(--ink-3);background:var(--line-2);
+    width:21px;height:21px;border-radius:6px;display:flex;align-items:center;justify-content:center;flex:none
+  }
+  .task-card.selected .card-rank{background:var(--brand);color:#fff}
+  .card-title{flex:1;font-size:14.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .card-score{font-size:11px;color:var(--ink-3);flex:none}
+  .card-caret{font-size:11px;color:var(--ink-3);flex:none;transition:transform .15s}
+  .task-card.selected .card-caret{transform:rotate(90deg)}
+  .card-detail{margin-top:16px;padding-top:16px;border-top:1px solid var(--line-2)}
+  .crumb-line{font-size:11px;color:var(--ink-3);margin-bottom:8px;display:flex;gap:5px;align-items:center;flex-wrap:wrap}
+  .crumb-line b{font-weight:500;color:var(--ink-2)}
+  .crumb-line .sep{color:var(--line)}
+  .detail-title{font-size:18px;font-weight:650;line-height:1.4;margin-bottom:12px;word-break:break-word}
+  .chips{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:13px}
   .chip{font-size:11px;padding:3px 9px;border-radius:20px;background:var(--line-2);color:var(--ink-2);white-space:nowrap}
   .chip.due-today{background:var(--danger-soft);color:var(--danger);font-weight:600}
   .chip.due-soon{background:var(--warn-soft);color:var(--warn)}
   .chip.score{background:var(--brand-soft);color:var(--brand)}
   .chip.dep{background:#f0ecfb;color:#7a5cc4}
-  .why-btn{font-size:11.5px;color:var(--ink-3);display:inline-flex;align-items:center;gap:4px;margin-bottom:18px}
+  .why-btn{font-size:11.5px;color:var(--ink-3);display:inline-flex;align-items:center;gap:4px;margin-bottom:14px}
   .why-btn:hover{color:var(--ink-2)}
   .why-btn .caret{transition:transform .15s;display:inline-block}
   .why-btn.open .caret{transform:rotate(90deg)}
-  .why-box{display:none;background:var(--bg);border-radius:9px;padding:12px 14px;margin-bottom:18px;font-size:12px;color:var(--ink-2)}
+  .why-box{display:none;background:var(--bg);border-radius:9px;padding:12px 14px;margin-bottom:14px;font-size:12px;color:var(--ink-2)}
   .why-box.open{display:block}
   .why-row{display:flex;justify-content:space-between;padding:2px 0}
   .why-row b{font-weight:600;color:var(--ink)}
   .why-total{border-top:1px solid var(--line);margin-top:6px;padding-top:7px;font-weight:600;color:var(--ink)}
-  .actions{display:flex;gap:9px;flex-wrap:wrap;padding-top:17px;border-top:1px solid var(--line-2)}
+  .actions{display:flex;gap:9px;flex-wrap:wrap;padding-top:15px;border-top:1px solid var(--line-2)}
   .btn{padding:9px 17px;border-radius:9px;font-size:13px;font-weight:550;transition:.15s;border:1px solid transparent}
   .btn-primary{background:var(--brand);color:#fff;flex:1;min-width:104px}
   .btn-primary:hover{background:#255ed4}
   .btn-ghost{background:var(--surface);border-color:var(--line);color:var(--ink-2)}
   .btn-ghost:hover{border-color:var(--ink-3);color:var(--ink)}
   .btn:disabled{opacity:.45;cursor:not-allowed}
-  .sub-actions{display:flex;gap:16px;margin-top:14px}
+  .sub-actions{display:flex;gap:16px;margin-top:13px}
   .sub-btn{font-size:12px;color:var(--ink-3);padding:3px 0}
   .sub-btn:hover{color:var(--brand)}
   .sub-btn.on{color:var(--brand);font-weight:600}
+  .more-due{font-size:11.5px;color:var(--warn);padding:2px 3px;margin-top:4px;text-align:center}
 
-  /* 备选 */
-  .alt-sec{margin-top:14px}
-  .alt-sec-label{font-size:11px;color:var(--ink-3);letter-spacing:.6px;margin:0 0 8px 3px}
-  .alt-row{
-    background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:11px 14px;
-    display:flex;align-items:center;gap:10px;margin-bottom:7px;cursor:pointer;transition:.15s;
-  }
-  .alt-row:hover{border-color:#c9d3e6;background:#fcfdff}
-  .alt-rank{font-size:11px;color:var(--ink-3);width:15px;flex:none}
-  .alt-title{flex:1;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .alt-score{font-size:11px;color:var(--ink-3);flex:none}
-  .more-due{font-size:11.5px;color:var(--warn);padding:4px 3px}
+  /* 进展时间线 */
+  .progress-sec{margin:16px 0 4px;padding:14px 15px;background:var(--bg);border-radius:10px}
+  .sec-label{font-size:11px;font-weight:600;color:var(--ink-2);letter-spacing:.5px;margin-bottom:12px}
+  .timeline{border-left:2px solid var(--line);padding-left:15px;margin-left:4px}
+  .tl-item{position:relative;padding-bottom:14px}
+  .tl-item:last-child{padding-bottom:4px}
+  .tl-dot{position:absolute;left:-21px;top:4px;width:8px;height:8px;border-radius:50%;background:var(--brand);border:2px solid var(--bg)}
+  .tl-time{font-size:10.5px;color:var(--ink-3);margin-bottom:3px}
+  .tl-text{font-size:12.5px;color:var(--ink-2);line-height:1.6;white-space:pre-wrap;word-break:break-word}
+  .tl-edit{font-size:11px;color:var(--brand);margin-top:4px}
+  .tl-edit:hover{text-decoration:underline}
+  .prog-edit-input{width:100%;border:1px solid var(--brand);border-radius:7px;padding:7px 9px;font-size:12.5px;resize:vertical;min-height:56px;outline:none;background:var(--surface)}
+  .tl-actions{display:flex;gap:9px;margin-top:6px}
+  .mini-btn{font-size:11px;color:var(--ink-2);padding:2px 0}
+  .mini-btn.primary{color:var(--brand);font-weight:600}
+  .mini-btn.danger{color:var(--danger)}
+  .prog-empty{font-size:12px;color:var(--ink-3);padding:4px 0 10px}
+  .progress-input-row{display:flex;gap:8px;margin-top:12px}
+  .progress-input-row input{flex:1;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:12.5px;outline:none;background:var(--surface);min-width:0}
+  .progress-input-row input:focus{border-color:var(--brand)}
+  .progress-input-row .btn{flex:none;padding:8px 14px;font-size:12.5px}
 
   /* 空状态 */
-  .empty{
-    background:var(--surface);border:1px dashed var(--line);border-radius:var(--radius);
-    padding:52px 24px;text-align:center;color:var(--ink-2);
-  }
+  .empty{background:var(--surface);border:1px dashed var(--line);border-radius:var(--radius);padding:52px 24px;text-align:center;color:var(--ink-2)}
   .empty-mark{font-size:30px;color:var(--line);margin-bottom:12px;line-height:1}
   .empty-title{font-size:15px;font-weight:600;color:var(--ink);margin-bottom:6px}
   .empty-sub{font-size:12.5px;color:var(--ink-3)}
 
   /* 底部状态栏 */
-  .statusbar{display:flex;align-items:center;justify-content:space-between;margin-top:24px;padding:0 3px}
+  .statusbar{display:flex;align-items:center;justify-content:space-between;margin-top:22px;padding:0 3px}
   .stats{display:flex;gap:18px;font-size:12px;color:var(--ink-3)}
   .stats b{color:var(--ink-2);font-weight:600;margin-left:3px}
   .expand-btn{font-size:12px;color:var(--ink-2);padding:5px 10px;border-radius:7px}
   .expand-btn:hover{background:var(--line-2);color:var(--ink)}
 
-  /* 抽屉 */
+  /* 全部任务独立页 */
+  .page-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:24px}
+  .page-head h1{font-size:20px;font-weight:700}
+  .back-btn{font-size:12.5px;color:var(--brand);padding:6px 11px;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+  .back-btn:hover{border-color:var(--brand)}
+  .tree-row{display:flex;align-items:center;gap:8px;padding:11px 13px;border-bottom:1px solid var(--line-2);font-size:13px;cursor:pointer;background:var(--surface)}
+  .tree-row:first-child{border-radius:9px 9px 0 0}
+  .tree-row:hover{background:#fafbfe}
+  .tree-row .indent{flex:none}
+  .tree-row .state{width:14px;flex:none;text-align:center;color:var(--ink-3);font-size:11px}
+  .tree-row.done .tree-title{color:var(--ink-3);text-decoration:line-through}
+  .tree-row .tree-title{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tree-row .tag{font-size:10px;color:var(--ink-3);flex:none}
+  .tree-row .tag.blocked{color:#7a5cc4}
+  .tree-row .tag.leaf{color:var(--ok)}
+  .tree-row .tag.parent{color:var(--warn)}
+  .tree-wrap{border:1px solid var(--line);border-radius:9px;overflow:hidden}
+
+  /* 居中弹窗 */
   .mask{position:fixed;inset:0;background:rgba(20,24,40,.28);opacity:0;pointer-events:none;transition:.2s;z-index:20}
   .mask.show{opacity:1;pointer-events:auto}
-  .drawer{
-    position:fixed;top:0;right:0;bottom:0;width:min(440px,92vw);background:var(--surface);
-    box-shadow:-8px 0 40px rgba(20,24,40,.12);transform:translateX(101%);transition:transform .22s ease;
+  .modal{
+    position:fixed;top:50%;left:50%;transform:translate(-50%,-48%);
+    width:min(480px,92vw);max-height:84vh;background:var(--surface);
+    border-radius:14px;box-shadow:0 24px 70px rgba(20,24,40,.22);
+    opacity:0;pointer-events:none;transition:opacity .18s,transform .18s;
     z-index:21;display:flex;flex-direction:column;
   }
-  .drawer.show{transform:translateX(0)}
-  .drawer-head{padding:20px 22px 15px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;flex:none}
+  .modal.show{opacity:1;pointer-events:auto;transform:translate(-50%,-50%)}
+  .drawer-head{padding:18px 22px 14px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;flex:none}
   .drawer-head h3{font-size:15px;font-weight:650}
   .drawer-close{font-size:22px;color:var(--ink-3);line-height:1;padding:0 2px}
   .drawer-close:hover{color:var(--ink)}
-  .drawer-body{flex:1;overflow-y:auto;padding:20px 22px 30px}
+  .drawer-body{flex:1;overflow-y:auto;padding:20px 22px 26px}
 
   /* 表单 */
-  .field{margin-bottom:20px}
+  .field{margin-bottom:18px}
   .field label{display:block;font-size:12px;font-weight:600;color:var(--ink-2);margin-bottom:7px}
   .field .hint{font-weight:400;color:var(--ink-3);font-size:11px;margin-left:5px}
   .field input[type=text],.field input[type=datetime-local],.field input[type=number],.field select{
@@ -139,11 +176,9 @@
   .score-row input[type=range]{flex:1;accent-color:var(--brand)}
   .score-val{font-size:13px;font-weight:600;color:var(--brand);width:22px;text-align:center}
   .save-row{display:flex;gap:9px;margin-top:8px}
-  .danger-link{font-size:12px;color:var(--danger);margin-top:26px;display:block}
+  .danger-link{font-size:12px;color:var(--danger);margin-top:24px;display:block}
   .danger-link:hover{text-decoration:underline}
-
-  /* 子任务列表 */
-  .sub-list{margin-bottom:16px}
+  .sub-list{margin-bottom:14px}
   .sub-item{display:flex;align-items:center;gap:9px;padding:9px 0;border-bottom:1px solid var(--line-2);font-size:13px}
   .sub-item .dot{width:6px;height:6px;border-radius:50%;background:var(--brand);flex:none}
   .sub-item.done .dot{background:var(--ok)}
@@ -152,20 +187,6 @@
   .sub-item .x{color:var(--ink-3);font-size:15px;padding:0 3px}
   .sub-item .x:hover{color:var(--danger)}
   .note{font-size:11.5px;color:var(--ink-3);line-height:1.7;background:var(--bg);padding:10px 12px;border-radius:8px;margin-bottom:16px}
-
-  /* 全部任务树 */
-  .tree-row{display:flex;align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid var(--line-2);font-size:13px;cursor:pointer}
-  .tree-row:hover .tree-title{color:var(--brand)}
-  .tree-row .indent{flex:none}
-  .tree-row .state{width:14px;flex:none;text-align:center;color:var(--ink-3);font-size:11px}
-  .tree-row.done .tree-title{color:var(--ink-3);text-decoration:line-through}
-  .tree-row .tree-title{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .tree-row .tag{font-size:10px;color:var(--ink-3);flex:none}
-  .tree-row .tag.blocked{color:#7a5cc4}
-  .tree-row .tag.leaf{color:var(--ok)}
-  .tree-row .tag.parent{color:var(--warn)}
-
-  /* 选项列表（依赖/移动） */
   .opt-list{border:1px solid var(--line);border-radius:9px;max-height:230px;overflow-y:auto}
   .opt{display:flex;align-items:center;gap:9px;padding:9px 11px;border-bottom:1px solid var(--line-2);font-size:13px;cursor:pointer}
   .opt:last-child{border-bottom:none}
@@ -176,11 +197,7 @@
 
   /* toast */
   .toasts{position:fixed;bottom:26px;left:50%;transform:translateX(-50%);z-index:30;display:flex;flex-direction:column;gap:8px;align-items:center;pointer-events:none}
-  .toast{
-    background:#242936;color:#fff;padding:10px 15px;border-radius:9px;font-size:12.5px;
-    box-shadow:0 8px 30px rgba(0,0,0,.2);display:flex;align-items:center;gap:14px;pointer-events:auto;
-    animation:rise .18s ease;max-width:90vw
-  }
+  .toast{background:#242936;color:#fff;padding:10px 15px;border-radius:9px;font-size:12.5px;box-shadow:0 8px 30px rgba(0,0,0,.2);display:flex;align-items:center;gap:14px;pointer-events:auto;animation:rise .18s ease;max-width:90vw}
   .toast .undo{color:#8fb4ff;font-weight:600;cursor:pointer;white-space:nowrap}
   .toast .undo:hover{color:#b9d0ff}
   @keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
@@ -197,11 +214,11 @@
   .confirm-ok.danger{background:var(--danger)}
 
   .hidden{display:none!important}
-  @media(max-width:600px){.app{padding:26px 16px 50px}.focus-card{padding:20px}.focus-title{font-size:20px}}
+  @media(max-width:600px){.app,.page{padding:26px 16px 50px}.detail-title{font-size:17px}}
 </style>
 </head>
 <body>
-<div class="app">
+<div class="app" id="homePage">
   <div class="brand-row">
     <div class="brand"><h1>此刻</h1><span>Kairos</span></div>
     <div class="brand-tools">
@@ -212,7 +229,6 @@
 
   <div class="capture">
     <input id="capture" type="text" maxlength="200" placeholder="把想到的事写下来，回车即可…" autocomplete="off">
-    <span class="capture-hint">回车添加</span>
     <div class="capture-msg" id="captureMsg"></div>
   </div>
 
@@ -227,11 +243,19 @@
   </div>
 </div>
 
+<div class="page hidden" id="allPage">
+  <div class="page-head">
+    <h1>全部任务</h1>
+    <button class="back-btn" id="allBack">← 返回此刻</button>
+  </div>
+  <div id="allContent"></div>
+</div>
+
 <div class="mask" id="mask"></div>
-<aside class="drawer" id="drawer">
+<div class="modal" id="drawer">
   <div class="drawer-head"><h3 id="drawerTitle"></h3><button class="drawer-close" id="drawerClose">×</button></div>
   <div class="drawer-body" id="drawerBody"></div>
-</aside>
+</div>
 <div class="toasts" id="toasts"></div>
 <div class="confirm-mask" id="confirmMask">
   <div class="confirm-box">
@@ -264,7 +288,10 @@ function normalize(t){
     createdAt: t.createdAt || Date.now(), completedAt: t.completedAt || null,
     dueAt: t.dueAt || null, customScore: Number(t.customScore) || 0,
     parentId: t.parentId || null, dependsOn: Array.isArray(t.dependsOn) ? t.dependsOn : [],
-    deferDate: t.deferDate || null, skipDate: t.skipDate || null, pinnedDate: t.pinnedDate || null
+    deferDate: t.deferDate || null, skipDate: t.skipDate || null, pinnedDate: t.pinnedDate || null,
+    progress: Array.isArray(t.progress) ? t.progress.map(p=>({
+      id:p.id||uid(), text:p.text||"", createdAt:p.createdAt||Date.now(), updatedAt:p.updatedAt||null
+    })) : []
   };
 }
 function save(){
@@ -297,9 +324,14 @@ function seed(){
   const ago = n => Date.now() - n*86400000;
   const mk = (o) => normalize(Object.assign({createdAt:Date.now(),customScore:0},o));
   return [
-    mk({id:"demo-c", title:"整理客户报价数据", createdAt:ago(5), dependsOn:[]}),
+    mk({id:"demo-c", title:"整理客户报价数据", createdAt:ago(5), dependsOn:[], progress:[
+      {id:"p1", text:"已收集三家供应商的报价单", createdAt:ago(2)},
+      {id:"p2", text:"价格差异已标注，待确认汇率口径", createdAt:ago(1)}
+    ]}),
     mk({id:"demo-b", title:"回复客户报价邮件", createdAt:ago(1), dueAt:T, customScore:9, dependsOn:["demo-c"]}),
-    mk({id:"demo-a", title:"完成 Q3 复盘报告", createdAt:ago(3), dueAt:T, customScore:6}),
+    mk({id:"demo-a", title:"完成 Q3 复盘报告", createdAt:ago(3), dueAt:T, customScore:6, progress:[
+      {id:"p3", text:"大纲已列好，正在补数据", createdAt:ago(1)}
+    ]}),
     mk({id:"demo-d", title:"准备周会材料", createdAt:ago(4), dueAt:T}),
     mk({id:"demo-d1", title:"收集本周项目数据", createdAt:ago(2), dueAt:shift(7), parentId:"demo-d"}),
     mk({id:"demo-d2", title:"整理成汇报 PPT", createdAt:ago(2), dueAt:shift(2), parentId:"demo-d"}),
@@ -329,13 +361,11 @@ const staleScore = t => {
   const d = Math.floor((Date.now()-t.createdAt)/86400000);
   return d>=7 ? 2 : d>=3 ? 1 : 0;
 };
-// 基础分（含父子层级继承：取自身与祖先链最高）
 const baseScore = t => {
   let s = dueScore(t) + t.customScore + staleScore(t);
   ancestorsOf(t).forEach(a => { s = Math.max(s, dueScore(a)+a.customScore); });
   return s;
 };
-// 有效分（含依赖反向传导）：沿后继链递归取最高，无衰减
 function effectiveScore(t, seen){
   seen = seen || new Set();
   if(seen.has(t.id)) return baseScore(t);
@@ -344,7 +374,6 @@ function effectiveScore(t, seen){
   tasks.forEach(n => { if(n.dependsOn.includes(t.id)) s = Math.max(s, effectiveScore(n, new Set(seen))); });
   return s;
 }
-// 推荐池：未完成 + 非今日推迟 + 非当天排除 + 叶子 + 前置全部完成
 function pool(){
   const t = todayStr();
   return tasks.filter(x =>
@@ -359,11 +388,11 @@ function pool(){
 }
 const dueTodayCount = () => tasks.filter(x=>x.status!=="done" && dayDiff(x.dueAt)===0).length;
 
-/* ---------- 撤销快照 ---------- */
-let undoStack = [];
-function pushUndo(snapshot){ undoStack.push(snapshot); if(undoStack.length>20) undoStack.shift(); }
-
 /* ---------- 通用 UI ---------- */
+let selectedId = null;
+let editingProgressId = null;
+
+function esc(s){ return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
 function toast(msg, undo){
   const el = document.createElement("div");
   el.className = "toast";
@@ -372,7 +401,6 @@ function toast(msg, undo){
   $("#toasts").appendChild(el);
   setTimeout(()=>el.remove(), undo?5000:2600);
 }
-function esc(s){ return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
 function confirmBox(text, onOk, danger){
   $("#confirmText").textContent = text;
   const ok = $("#confirmOk");
@@ -383,14 +411,32 @@ function confirmBox(text, onOk, danger){
 $("#confirmCancel").onclick = ()=> $("#confirmMask").classList.remove("show");
 $("#confirmMask").onclick = e => { if(e.target.id==="confirmMask") $("#confirmMask").classList.remove("show"); };
 
-/* ---------- 主界面渲染 ---------- */
-let currentFocusId = null;
+/* ---------- 页面切换 ---------- */
+function showHomePage(){
+  $("#allPage").classList.add("hidden");
+  $("#homePage").classList.remove("hidden");
+  render();
+  window.scrollTo(0,0);
+}
+function showAllPage(){
+  $("#homePage").classList.add("hidden");
+  $("#allPage").classList.remove("hidden");
+  renderAllPage();
+  window.scrollTo(0,0);
+}
+$("#btnAll").onclick = showAllPage;
+$("#btnExpand").onclick = showAllPage;
+$("#allBack").onclick = showHomePage;
 
+/* ---------- 首页渲染 ---------- */
 function render(){
   const list = pool();
-  const focus = list[0] || null;
-  currentFocusId = focus ? focus.id : null;
-  const alts = list.slice(1,3);
+  const top3 = list.slice(0,3);
+  if(!top3.some(t=>t.id===selectedId)) selectedId = top3.length ? top3[0].id : null;
+  if(editingProgressId){
+    const sel = top3.find(t=>t.id===selectedId);
+    if(!sel || !(sel.progress||[]).some(p=>p.id===editingProgressId)) editingProgressId = null;
+  }
 
   $("#statAll").textContent = tasks.filter(t=>t.status!=="done").length;
   $("#statDue").textContent = dueTodayCount();
@@ -400,24 +446,26 @@ function render(){
     main.innerHTML = `<div class="empty"><div class="empty-mark">!</div><div class="empty-title">读取失败</div><div class="empty-sub">本地数据格式损坏，未渲染任何内容。</div><button class="btn btn-ghost" style="margin-top:16px" onclick="resetStore()">重置本地数据</button></div>`;
     return;
   }
-  if(!focus){
+  if(!top3.length){
     let title = "还没有任务，先写一句话吧", sub = "在上方输入框记下第一件事，回车即可。";
     if(tasks.length && tasks.every(t=>t.status==="done")){ title="都做完了"; sub="今天没有待处理的任务。"; }
-    else if(tasks.length && tasks.filter(t=>t.status!=="done").every(t=>t.deferDate===todayStr()||t.skipDate===todayStr())){ title="今天都推掉了"; sub="要从哪一项重新开始？到「全部任务」里恢复它。"; }
-    else if(tasks.length && tasks.filter(t=>t.status!=="done").every(isBlocked)){ title="当前任务都在等前置步骤"; sub="到「全部任务」里查看阻塞链，先完成前置任务。"; }
+    else if(tasks.length && tasks.filter(t=>t.status!=="done").every(t=>t.deferDate===todayStr()||t.skipDate===todayStr())){ title="今天都推掉了"; sub="到「全部任务」里恢复它。"; }
+    else if(tasks.length && tasks.filter(t=>t.status!=="done").every(isBlocked)){ title="当前任务都在等前置步骤"; sub="到「全部任务」里查看阻塞链。"; }
     else if(tasks.length){ title="当前没有可执行的步骤"; sub="任务都已分解或完成，到「全部任务」查看。"; }
     main.innerHTML = `<div class="empty"><div class="empty-mark">◇</div><div class="empty-title">${title}</div><div class="empty-sub">${sub}</div></div>`;
     return;
   }
 
-  main.innerHTML = `<div class="focus-card">${focusCardHTML(focus)}</div>` + alternativesHTML(list, alts);
-  bindFocusEvents(focus);
+  const extra = dueTodayCount() - top3.filter(t=>dayDiff(t.dueAt)===0).length;
+  main.innerHTML = `<div class="task-list">${top3.map((t,i)=>cardHTML(t,i,selectedId===t.id)).join("")}</div>`
+    + (extra>0?`<div class="more-due">另有 ${extra} 项今日到期，可在「全部任务」中查看</div>`:"");
+  bindCardEvents(top3);
 }
 
-function crumbsHTML(t){
+function crumbLine(t){
   const chain = ancestorsOf(t).reverse().slice(-3);
   if(!chain.length) return "";
-  return `<div class="crumbs">${chain.map(a=>`<b>${esc(a.title)}</b>`).join('<span class="sep">›</span>')}<span class="sep">›</span></div>`;
+  return `<div class="crumb-line">${chain.map(a=>`<b>${esc(a.title)}</b>`).join('<span class="sep">›</span>')}<span class="sep">›</span></div>`;
 }
 function tagsHTML(t){
   const tags = [];
@@ -425,7 +473,7 @@ function tagsHTML(t){
   if(d===0) tags.push('<span class="chip due-today">今天到期</span>');
   else if(d!==null && d>0 && d<=3) tags.push(`<span class="chip due-soon">${d} 天后到期</span>`);
   else if(d!==null && d>3) tags.push(`<span class="chip">${d} 天后到期</span>`);
-  if(t.customScore) tags.push(`<span class="chip score">自定义 ${t.customScore}</span>`);
+  if(t.customScore) tags.push(`<span class="chip score">优先级 ${t.customScore}</span>`);
   if(t.dependsOn.length) tags.push(`<span class="chip dep">${t.dependsOn.length} 项前置</span>`);
   const s = staleScore(t);
   if(s) tags.push(`<span class="chip">已搁置 ${Math.floor((Date.now()-t.createdAt)/86400000)} 天</span>`);
@@ -439,10 +487,10 @@ function whyHTML(t){
   dep = Math.max(0, dep);
   const total = effectiveScore(t);
   const pinned = t.pinnedDate===todayStr();
-  return `<button class="why-btn" id="whyBtn"><span class="caret">▸</span> 为什么是它</button>
-  <div class="why-box" id="whyBox">
+  return `<button class="why-btn" data-why><span class="caret">▸</span> 为什么是它</button>
+  <div class="why-box" data-whybox>
     <div class="why-row"><span>截止时间</span><b>+${due}</b></div>
-    <div class="why-row"><span>自定义分数</span><b>+${custom}</b></div>
+    <div class="why-row"><span>优先级</span><b>+${custom}</b></div>
     <div class="why-row"><span>搁置时长</span><b>+${stale}</b></div>
     ${anc>baseScore(t)?`<div class="why-row"><span>来自父任务的提升</span><b>→ ${anc}</b></div>`:''}
     ${dep>0?`<div class="why-row"><span>解锁后继任务的传导</span><b>→ ${dep+baseScore(t)}</b></div>`:''}
@@ -450,50 +498,126 @@ function whyHTML(t){
     <div class="why-row why-total"><span>有效分</span><b>${total}</b></div>
   </div>`;
 }
-function focusCardHTML(t){
-  const pinned = t.pinnedDate===todayStr();
-  return `<div class="card-headline">现在做这个</div>
-    ${crumbsHTML(t)}
-    <div class="focus-title">${esc(t.title)}</div>
-    ${tagsHTML(t)}
-    ${whyHTML(t)}
-    <div class="actions">
-      <button class="btn btn-primary" id="actDone">做完了</button>
-      <button class="btn btn-ghost" id="actSkip">换一个</button>
-      <button class="btn btn-ghost" id="actDefer">今天不做</button>
-    </div>
-    <div class="sub-actions">
-      <button class="sub-btn" id="actDecompose">分解</button>
-      <button class="sub-btn" id="actEdit">编辑</button>
-      <button class="sub-btn ${pinned?'on':''}" id="actPin">${pinned?'取消置顶':'置顶'}</button>
-    </div>`;
+function progressHTML(t){
+  const ps = t.progress || [];
+  let h = `<div class="progress-sec"><div class="sec-label">进展</div>`;
+  if(ps.length){
+    h += `<div class="timeline">`;
+    ps.slice().sort((a,b)=>a.createdAt-b.createdAt).forEach(p=>{
+      const d = new Date(p.createdAt);
+      const ts = `${d.getMonth()+1}月${d.getDate()}日 ${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`;
+      if(editingProgressId===p.id){
+        h += `<div class="tl-item"><div class="tl-dot"></div><div class="tl-body">
+          <div class="tl-time">${ts}${p.updatedAt?' · 已编辑':''}</div>
+          <textarea class="prog-edit-input" id="progEditInput">${esc(p.text)}</textarea>
+          <div class="tl-actions"><button class="mini-btn primary" data-act="saveProg" data-id="${p.id}">保存</button><button class="mini-btn" data-act="cancelProg">取消</button><button class="mini-btn danger" data-act="delProg" data-id="${p.id}">删除</button></div>
+        </div></div>`;
+      } else {
+        h += `<div class="tl-item"><div class="tl-dot"></div><div class="tl-body">
+          <div class="tl-time">${ts}${p.updatedAt?' · 已编辑':''}</div>
+          <div class="tl-text">${esc(p.text)}</div>
+          <button class="tl-edit" data-edit-prog="${p.id}">编辑</button>
+        </div></div>`;
+      }
+    });
+    h += `</div>`;
+  } else {
+    h += `<div class="prog-empty">还没有进展记录</div>`;
+  }
+  h += `<div class="progress-input-row"><input type="text" id="progressInput" maxlength="500" placeholder="记录一条进展…"><button class="btn btn-primary" id="addProgress">添加</button></div></div>`;
+  return h;
 }
-function alternativesHTML(list, alts){
-  if(!alts.length) return "";
-  const todayDue = dueTodayCount();
-  const shownDue = [list[0],...alts].filter(t=>t&&dayDiff(t.dueAt)===0).length;
-  const extra = todayDue - shownDue;
-  return `<div class="alt-sec"><div class="alt-sec-label">备选</div>
-    ${alts.map((t,i)=>`<div class="alt-row" data-alt="${t.id}">
-      <span class="alt-rank">${i+2}</span>
-      <span class="alt-title">${esc(t.title)}</span>
-      ${dayDiff(t.dueAt)===0?'<span class="chip due-today">今天</span>':''}
-      <span class="alt-score">${effectiveScore(t)} 分</span>
-    </div>`).join("")}
-    ${extra>0?`<div class="more-due">另有 ${extra} 项今日到期（已折叠）</div>`:''}
+function cardHTML(t, i, expanded){
+  const rank = i+1;
+  const top = `<div class="card-top"${expanded?` data-toggle="${t.id}"`:''}><span class="card-rank">${rank}</span><span class="card-title">${esc(t.title)}</span><span class="card-score">${effectiveScore(t)} 分</span><span class="card-caret">▸</span></div>`;
+  if(!expanded) return `<div class="task-card collapsed" data-toggle="${t.id}">${top}</div>`;
+  const pinned = t.pinnedDate===todayStr();
+  return `<div class="task-card selected" id="selectedCard">
+    ${top}
+    <div class="card-detail">
+      ${crumbLine(t)}
+      <div class="detail-title">${esc(t.title)}</div>
+      ${tagsHTML(t)}
+      ${whyHTML(t)}
+      ${progressHTML(t)}
+      <div class="actions">
+        <button class="btn btn-primary" id="actDone">做完了</button>
+        <button class="btn btn-ghost" id="actSkip">换一个</button>
+        <button class="btn btn-ghost" id="actDefer">今天不做</button>
+      </div>
+      <div class="sub-actions">
+        <button class="sub-btn" id="actDecompose">分解</button>
+        <button class="sub-btn" id="actEdit">编辑</button>
+        <button class="sub-btn ${pinned?'on':''}" id="actPin">${pinned?'取消置顶':'置顶'}</button>
+      </div>
+    </div>
   </div>`;
 }
-function bindFocusEvents(t){
-  $("#whyBtn").onclick = e => { e.currentTarget.classList.toggle("open"); $("#whyBox").classList.toggle("open"); };
+function bindCardEvents(list){
+  document.querySelectorAll("[data-toggle]").forEach(el=>{
+    el.onclick = ()=>selectTask(el.dataset.toggle);
+  });
+  const t = list.find(x=>x.id===selectedId);
+  if(!t) return;
+  const whyBtn = document.querySelector("[data-why]");
+  if(whyBtn) whyBtn.onclick = ()=>{
+    whyBtn.classList.toggle("open");
+    document.querySelector("[data-whybox]").classList.toggle("open");
+  };
   $("#actDone").onclick = ()=>doDone(t);
   $("#actSkip").onclick = ()=>doSkip(t);
   $("#actDefer").onclick = ()=>doDefer(t);
   $("#actPin").onclick = ()=>doPin(t);
   $("#actDecompose").onclick = ()=>openDecompose(t.id);
   $("#actEdit").onclick = ()=>openEdit(t.id);
-  document.querySelectorAll("[data-alt]").forEach(el=>{
-    el.onclick = ()=>openEdit(el.dataset.alt);
+
+  const pin = $("#progressInput");
+  if(pin){
+    pin.addEventListener("keydown", e=>{ if(e.key==="Enter") addProgress(t.id); });
+    $("#addProgress").onclick = ()=>addProgress(t.id);
+  }
+  document.querySelectorAll("[data-edit-prog]").forEach(el=>{
+    el.onclick = ()=>{ editingProgressId = el.dataset.editProg; render(); const ta=$("#progEditInput"); if(ta){ta.focus();} };
   });
+  document.querySelectorAll("[data-act]").forEach(el=>{
+    el.onclick = ()=>{
+      const act = el.dataset.act;
+      if(act==="saveProg") saveProgress(t.id, el.dataset.id);
+      else if(act==="cancelProg"){ editingProgressId=null; render(); }
+      else if(act==="delProg") deleteProgress(t.id, el.dataset.id);
+    };
+  });
+}
+function selectTask(id){
+  selectedId = (selectedId===id) ? null : id;
+  editingProgressId = null;
+  render();
+}
+
+/* ---------- 进展 ---------- */
+function addProgress(id){
+  const t = byId(id); if(!t) return;
+  const v = $("#progressInput").value.trim();
+  if(!v){ toast("写点进展吧"); return; }
+  t.progress.push({id:uid(), text:v, createdAt:Date.now()});
+  if(!save()) return;
+  render(); toast("进展已记录");
+}
+function saveProgress(id, pid){
+  const t = byId(id); if(!t) return;
+  const p = t.progress.find(x=>x.id===pid); if(!p) return;
+  const v = $("#progEditInput").value.trim();
+  if(!v){ toast("内容不能为空"); return; }
+  p.text = v; p.updatedAt = Date.now();
+  editingProgressId = null;
+  if(!save()) return;
+  render(); toast("已更新");
+}
+function deleteProgress(id, pid){
+  const t = byId(id); if(!t) return;
+  t.progress = t.progress.filter(x=>x.id!==pid);
+  if(!save()) return;
+  render(); toast("已删除");
 }
 
 /* ---------- F3 处置动作 ---------- */
@@ -502,7 +626,6 @@ function doDone(t){
   const snapshot = JSON.stringify(tasks);
   const doneIds = [t.id];
   t.status = "done"; t.completedAt = Date.now();
-  // 级联向上：所有直接子任务完成后父任务自动完成，递归
   let p = t.parentId;
   while(p){
     const parent = byId(p);
@@ -541,7 +664,7 @@ function resetStore(){
   toast("本地数据已重置");
 }
 
-/* ---------- 抽屉 ---------- */
+/* ---------- 居中弹窗 ---------- */
 function openDrawer(title, html){
   $("#drawerTitle").textContent = title;
   $("#drawerBody").innerHTML = html;
@@ -553,42 +676,26 @@ function closeDrawer(){
 $("#drawerClose").onclick = closeDrawer;
 $("#mask").onclick = closeDrawer;
 
-/* ---------- F4 编辑 / F5 分解入口 / F7 依赖 ---------- */
+/* ---------- F4 编辑 ---------- */
+function refreshBoth(){
+  render();
+  if(!$("#allPage").classList.contains("hidden")) renderAllPage();
+}
 function openEdit(id){
   const t = byId(id); if(!t){ toast("任务已不存在"); return; }
   const path = ancestorsOf(t).reverse().map(a=>a.title).join(" › ") || "根节点";
-  let depOpts = tasks.filter(x=>x.id!==id && x.status!=="done").map(x=>{
-    const checked = t.dependsOn.includes(x.id)?"checked":"";
-    return `<label class="opt"><input type="checkbox" value="${x.id}" ${checked}><span>${esc(x.title)}</span></label>`;
-  }).join("");
-  openEdit_panel_html = `
+  let depOpts = tasks.filter(x=>x.id!==id && x.status!=="done").map(x=>
+    `<label class="opt"><input type="checkbox" value="${x.id}" ${t.dependsOn.includes(x.id)?"checked":""}><span>${esc(x.title)}</span></label>`
+  ).join("");
+  openDrawer("任务信息", `
     <div class="note">层级路径：${esc(path)}</div>
-    <div class="field">
-      <label>任务标题</label>
-      <input type="text" id="fTitle" maxlength="200" value="${esc(t.title)}">
-      <div class="err" id="eTitle"></div>
-    </div>
-    <div class="field">
-      <label>截止时间<span class="hint">留空表示无期限</span></label>
-      <input type="datetime-local" id="fDue" value="${t.dueAt?t.dueAt+"T09:00":""}">
-      <div class="err" id="eDue"></div>
-    </div>
-    <div class="field">
-      <label>自定义分数<span class="hint">0–10，含义由你定义</span></label>
-      <div class="score-row"><input type="range" id="fScore" min="0" max="10" step="1" value="${t.customScore}"><span class="score-val" id="scoreVal">${t.customScore}</span></div>
-    </div>
-    <div class="field">
-      <label>前置任务<span class="hint">全部完成后本任务才可推荐</span></label>
-      <div class="opt-list" id="depList">${depOpts||'<div class="opt" style="color:var(--ink-3)">暂无可选任务</div>'}</div>
-      <div class="err" id="eDep"></div>
-    </div>
+    <div class="field"><label>任务标题</label><input type="text" id="fTitle" maxlength="200" value="${esc(t.title)}"><div class="err" id="eTitle"></div></div>
+    <div class="field"><label>截止时间<span class="hint">留空表示无期限</span></label><input type="datetime-local" id="fDue" value="${t.dueAt?t.dueAt+"T09:00":""}"><div class="err" id="eDue"></div></div>
+    <div class="field"><label>优先级<span class="hint">0–10，含义由你定义</span></label><div class="score-row"><input type="range" id="fScore" min="0" max="10" step="1" value="${t.customScore}"><span class="score-val" id="scoreVal">${t.customScore}</span></div></div>
+    <div class="field"><label>前置任务<span class="hint">全部完成后本任务才可推荐</span></label><div class="opt-list" id="depList">${depOpts||'<div class="opt" style="color:var(--ink-3)">暂无可选任务</div>'}</div><div class="err" id="eDep"></div></div>
     <div class="save-row"><button class="btn btn-primary" id="saveEdit">保存</button><button class="btn btn-ghost" id="cancelEdit">取消</button></div>
-    <div class="sub-actions" style="margin-top:18px">
-      <button class="sub-btn" id="gotoDecompose">分解为子任务</button>
-      <button class="sub-btn" id="gotoMove">移动到…</button>
-    </div>
-    <button class="danger-link" id="deleteTask">删除此任务</button>`;
-  openDrawer("任务信息", openEdit_panel_html);
+    <div class="sub-actions" style="margin-top:18px"><button class="sub-btn" id="gotoDecompose">分解为子任务</button><button class="sub-btn" id="gotoMove">移动到…</button></div>
+    <button class="danger-link" id="deleteTask">删除此任务</button>`);
   $("#fScore").oninput = e => $("#scoreVal").textContent = e.target.value;
   $("#cancelEdit").onclick = closeDrawer;
   $("#gotoDecompose").onclick = ()=>openDecompose(id);
@@ -599,7 +706,7 @@ function openEdit(id){
       while(changed){ changed=false; tasks.forEach(x=>{ if(x.parentId&&ids.has(x.parentId)&&!ids.has(x.id)){ids.add(x.id);changed=true;} }); }
       tasks = tasks.filter(x=>!ids.has(x.id));
       tasks.forEach(x=>{ x.dependsOn=x.dependsOn.filter(d=>!ids.has(d)); });
-      save(); closeDrawer(); render(); toast("任务已删除");
+      save(); closeDrawer(); refreshBoth(); toast("任务已删除");
     }, true);
   };
   $("#saveEdit").onclick = ()=>{
@@ -609,12 +716,8 @@ function openEdit(id){
     $("#eTitle").textContent = ""; $("#eDue").textContent=""; $("#eDep").textContent="";
     if(!title){ $("#eTitle").textContent="标题不能为空"; return; }
     if(title.length>200){ $("#eTitle").textContent="标题不能超过 200 字"; return; }
-    if(dueRaw){
-      const dueDate = dueRaw.slice(0,10);
-      if(dayDiff(dueDate)<0){ $("#eDue").textContent="请输入有效的未来时间"; return; }
-    }
+    if(dueRaw && dayDiff(dueRaw.slice(0,10))<0){ $("#eDue").textContent="请输入有效的未来时间"; return; }
     if(deps.includes(id)){ $("#eDep").textContent="任务不能依赖自己"; return; }
-    // 环检测
     const findsCycle = (start, target, seen=new Set())=>{
       if(seen.has(start)) return false; seen.add(start);
       const x = byId(start); if(!x) return false;
@@ -622,49 +725,40 @@ function openEdit(id){
       return x.dependsOn.some(d=>findsCycle(d,target,seen));
     };
     if(deps.some(d=>findsCycle(d,id))){ $("#eDep").textContent="存在循环依赖"; return; }
-    // 子任务截止时间晚于父任务时提示
     if(t.parentId){
       const p=byId(t.parentId);
       if(p&&p.dueAt&&dueRaw&&dueRaw.slice(0,10)>p.dueAt) toast("子任务截止时间晚于父任务，请确认");
     }
     t.title=title; t.dueAt=dueRaw?dueRaw.slice(0,10):null;
     t.customScore=Number($("#fScore").value); t.dependsOn=deps;
-    save(); closeDrawer(); render(); toast("已保存");
+    save(); closeDrawer(); refreshBoth(); toast("已保存");
   };
 }
-let openEdit_panel_html = "";
 
-/* ---------- F5 分解面板 ---------- */
+/* ---------- F5 分解 ---------- */
 function openDecompose(id){
   const t = byId(id); if(!t){ toast("任务已不存在"); return; }
   const subs = childrenOf(id);
-  const subHTML = subs.length ? subs.map(s=>`<div class="sub-item ${s.status==='done'?'done':''}">
-    <span class="dot"></span><span class="t">${esc(s.title)}</span>
-    <button class="x" data-del="${s.id}" title="删除子任务">×</button>
-  </div>`).join("") : '<div class="note" style="margin-bottom:14px">还没有子任务。每添加一条，该任务即退出推荐，改由子任务参与。</div>';
+  const subHTML = subs.length ? subs.map(s=>`<div class="sub-item ${s.status==='done'?'done':''}"><span class="dot"></span><span class="t">${esc(s.title)}</span><button class="x" data-del="${s.id}" title="删除子任务">×</button></div>`).join("")
+    : '<div class="note" style="margin-bottom:14px">还没有子任务。每添加一条，该任务即退出推荐，改由子任务参与。</div>';
   openDrawer("任务分解", `
     <div class="note">当前任务：<b>${esc(t.title)}</b>。子任务全部完成时，本任务自动完成；子任务可继续分解。</div>
     <div class="sub-list" id="subList">${subHTML}</div>
-    <div class="field">
-      <label>添加子任务<span class="hint">可连续录入，回车提交</span></label>
-      <input type="text" id="subTitle" maxlength="200" placeholder="输入一个可执行的步骤，回车…">
-      <div class="err" id="eSub"></div>
-    </div>
+    <div class="field"><label>添加子任务<span class="hint">可连续录入，回车提交</span></label><input type="text" id="subTitle" maxlength="200" placeholder="输入一个可执行的步骤，回车…"><div class="err" id="eSub"></div></div>
     <div class="save-row"><button class="btn btn-primary" id="addSub">添加</button><button class="btn btn-ghost" id="closeSub">完成</button></div>`);
-  $("#closeSub").onclick = ()=>{ closeDrawer(); render(); };
+  $("#closeSub").onclick = ()=>{ closeDrawer(); refreshBoth(); };
   const add = ()=>{
     const v = $("#subTitle").value.trim();
     if(!v){ $("#eSub").textContent="写点什么吧"; return; }
     if(v.length>200){ $("#eSub").textContent="标题不能超过 200 字"; return; }
     tasks.push(normalize({title:v, parentId:id, createdAt:Date.now()}));
-    // 已完成的任务下新增子任务 → 回退为待处理，祖先同步回退
     if(t.status==="done"){
       t.status="pending"; t.completedAt=null;
       let p=t.parentId;
       while(p){ const a=byId(p); if(!a)break; a.status="pending"; a.completedAt=null; p=a.parentId; }
     }
     save(); $("#subTitle").value=""; $("#eSub").textContent="";
-    openDecompose(id); render(); toast("已添加子任务");
+    openDecompose(id); refreshBoth(); toast("已添加子任务");
   };
   $("#addSub").onclick = add;
   $("#subTitle").onkeydown = e => { if(e.key==="Enter") add(); };
@@ -675,13 +769,11 @@ function openDecompose(id){
         const node = byId(sid);
         childrenOf(sid).forEach(c=>c.parentId=node.parentId);
         tasks = tasks.filter(x=>x.id!==sid);
-        save(); openDecompose(id); render(); toast("已删除");
+        save(); openDecompose(id); refreshBoth(); toast("已删除");
       }, true);
     };
   });
 }
-
-/* ---------- F5 移动子任务 ---------- */
 function descendantsOf(id){
   const out=[]; const walk=p=>childrenOf(p).forEach(c=>{out.push(c.id);walk(c.id);}); walk(id); return out;
 }
@@ -693,10 +785,7 @@ function openMove(id){
   ).join("");
   openDrawer("移动到…", `
     <div class="note">为「${esc(t.title)}」选择新的父任务。自身及其后代不可选。选择「根节点」可移出层级。</div>
-    <div class="opt-list">
-      <label class="opt"><input type="radio" name="moveTarget" value="root"><span>根节点（无父任务）</span></label>
-      ${opts}
-    </div>
+    <div class="opt-list"><label class="opt"><input type="radio" name="moveTarget" value="root"><span>根节点（无父任务）</span></label>${opts}</div>
     <div class="save-row" style="margin-top:18px"><button class="btn btn-primary" id="doMove">确认移动</button><button class="btn btn-ghost" id="cancelMove">取消</button></div>`);
   $("#cancelMove").onclick = closeDrawer;
   $("#doMove").onclick = ()=>{
@@ -708,32 +797,29 @@ function openMove(id){
       const p=byId(oldP);
       if(p && !childrenOf(oldP).length && p.status==="done"){ p.status="pending"; p.completedAt=null; }
     }
-    save(); closeDrawer(); render(); toast("已移动");
+    save(); closeDrawer(); refreshBoth(); toast("已移动");
   };
 }
 
-/* ---------- 全部任务 ---------- */
-function openAll(){
+/* ---------- 全部任务独立页 ---------- */
+function renderAllPage(){
   const done = tasks.filter(t=>t.status==="done").length;
   const roots = tasks.filter(t=>!t.parentId);
-  const treeHTML = roots.map(r=>rowHTML(r,0)).join("");
-  openDrawer("全部任务", `
+  $("#allContent").innerHTML = `
     <div class="note">共 ${tasks.length} 项，其中已完成 ${done} 项。点击任意任务可编辑。</div>
-    <div id="tree">${treeHTML}</div>
-    <button class="btn btn-ghost" id="addRoot" style="margin-top:18px;width:100%">＋ 新建根任务</button>`);
-  $("#addRoot").onclick = ()=>{
+    <div class="tree-wrap">${roots.map(r=>rowHTML(r,0)).join("")}</div>
+    <button class="btn btn-ghost" id="addTask" style="margin-top:18px;width:100%">＋ 新建任务</button>`;
+  $("#addTask").onclick = ()=>{
     const title = prompt("输入任务标题");
-    if(title && title.trim()){ tasks.push(normalize({title:title.trim(),createdAt:Date.now()})); save(); openAll(); render(); toast("已添加"); }
+    if(title && title.trim()){ tasks.push(normalize({title:title.trim(),createdAt:Date.now()})); save(); renderAllPage(); toast("已添加"); }
   };
-  document.querySelectorAll(".tree-row").forEach(el=>{
-    el.onclick = ()=>openEdit(el.dataset.id);
-  });
+  document.querySelectorAll(".tree-row").forEach(el=>{ el.onclick = ()=>openEdit(el.dataset.id); });
 }
 function rowHTML(t, depth){
   const kids = childrenOf(t.id);
   let tag = "";
   if(t.status==="done") tag = "";
-  else if(!isLeaf(t)) tag = `<span class="tag parent">父任务 ${kids.length} 项</span>`;
+  else if(!isLeaf(t)) tag = `<span class="tag parent">子任务 ${kids.length} 项</span>`;
   else if(isBlocked(t)) tag = `<span class="tag blocked">等待前置</span>`;
   else tag = `<span class="tag leaf">可执行</span>`;
   if(t.deferDate===todayStr()) tag += `<span class="tag">今天不做</span>`;
@@ -745,7 +831,7 @@ function rowHTML(t, depth){
 }
 
 /* ---------- F6 数据导出导入 ---------- */
-function openData(){
+$("#btnData").onclick = ()=>{
   openDrawer("数据管理", `
     <div class="note">数据仅保存在本机浏览器。清除浏览器数据会丢失任务，建议定期导出备份。</div>
     <div class="save-row"><button class="btn btn-primary" id="doExport">导出 JSON</button><button class="btn btn-ghost" id="doImport">导入 JSON</button></div>
@@ -772,16 +858,16 @@ function openData(){
       const ids = new Set(arr.map(x=>x.id));
       if(arr.some(x=>x.dependsOn && x.dependsOn.some(d=>!ids.has(d)))){ toast("依赖关系无效"); return; }
       confirmBox(`将用文件中的 ${arr.length} 项任务整体覆盖当前数据，确认继续？`, ()=>{
-        tasks = arr.map(normalize); save(); closeDrawer(); render(); toast("导入成功");
+        tasks = arr.map(normalize); save(); closeDrawer(); showHomePage(); toast("导入成功");
       }, true);
     };
     reader.readAsText(f);
     e.target.value = "";
   };
   $("#wipeAll").onclick = ()=> confirmBox("清空全部任务？此操作不可撤销，建议先导出备份。", ()=>{
-    tasks=[]; save(); closeDrawer(); render(); toast("已清空");
+    tasks=[]; save(); closeDrawer(); showHomePage(); toast("已清空");
   }, true);
-}
+};
 
 /* ---------- F1 快速捕捉 ---------- */
 $("#capture").addEventListener("keydown", e=>{
@@ -800,10 +886,6 @@ $("#capture").addEventListener("keydown", e=>{
   if(dup) confirmBox("最近 24 小时内有同名任务，仍要添加吗？", create);
   else create();
 });
-
-$("#btnAll").onclick = openAll;
-$("#btnExpand").onclick = openAll;
-$("#btnData").onclick = openData;
 
 /* ---------- 启动 ---------- */
 load();
