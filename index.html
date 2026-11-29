@@ -158,6 +158,8 @@
   .all-table td.editable:hover{background:#f0f4ff;box-shadow:inset 0 0 0 1px var(--line)}
   .quick-input{display:block;width:100%;min-width:0;box-sizing:border-box;font:inherit;font-size:12px;padding:3px 5px;border:1px solid var(--brand);border-radius:5px;background:var(--surface);color:var(--ink);font-variant-numeric:tabular-nums}
   .all-table .num .quick-input{text-align:right}
+  .quick-select{cursor:pointer;padding-right:3px}
+  .quick-select option{text-align:left}
   .quick-input:focus{outline:none}
 
   /* 居中弹窗 */
@@ -885,41 +887,56 @@ function renderAllPage(){
   document.querySelectorAll(".all-table td[data-quick]").forEach(el=>{
     el.onclick = e=>{
       e.stopPropagation();
-      if(el.querySelector("input")) return;
+      if(el.querySelector("input,select")) return;
       const t = byId(el.dataset.id); if(!t) return;
       const field = el.dataset.quick;
-      const oldVal = field==="due" ? (t.dueAt||"") : String(t.customScore);
-      el.innerHTML = `<input class="quick-input" type="${field==="due"?"date":"number"}" ${field==="score"?'min="0" max="10" step="1"':''} value="${oldVal}">`;
-      const inp = el.querySelector("input");
-      inp.focus();
-      let settled = false;
-      const finish = (commit)=>{
-        if(settled) return; settled = true;
-        const v = inp.value.trim();
-        if(commit){
-          if(field==="due"){
-            if(v && dayDiff(v)<0){ toast("请输入有效的未来时间"); renderAllPage(); return; }
-            if(t.parentId){ const p=byId(t.parentId); if(p&&p.dueAt&&v&&v>p.dueAt) toast("子任务截止时间晚于父任务，请确认"); }
-            t.dueAt = v || null;
-          } else {
-            const n = Number(v);
-            if(v==="" || !Number.isInteger(n) || n<0 || n>10){ toast("优先级需为 0–10 的整数"); renderAllPage(); return; }
-            t.customScore = n;
-          }
-          if(!save()) return;
+      if(field==="due"){
+        const oldVal = t.dueAt||"";
+        el.innerHTML = `<input class="quick-input" type="date" value="${oldVal}">`;
+        const inp = el.querySelector("input");
+        inp.focus();
+        if(typeof inp.showPicker==="function"){
+          try{ inp.showPicker(); }catch(_){/* 浏览器不支持或不处于用户手势时退化为手动点击 */}
         }
-        renderAllPage();
-        if(commit) toast("已更新");
-      };
-      inp.onkeydown = e=>{
-        e.stopPropagation();
-        if(e.key==="Enter"){ e.preventDefault(); finish(true); }
-        else if(e.key==="Escape"){ e.preventDefault(); finish(false); }
-      };
-      inp.onblur = ()=>finish(true);
-      inp.onclick = e=>e.stopPropagation();
+        bindQuick(el, t, field, inp);
+      } else {
+        const opts = Array.from({length:11},(_,i)=>`<option value="${i}"${i===t.customScore?" selected":""}>${i}</option>`).join("");
+        el.innerHTML = `<select class="quick-input quick-select">${opts}</select>`;
+        const sel = el.querySelector("select");
+        sel.focus();
+        bindQuick(el, t, field, sel, true);
+      }
     };
   });
+}
+function bindQuick(el, t, field, ctrl, changeOnSelect){
+  let settled = false;
+  const finish = (commit)=>{
+    if(settled) return; settled = true;
+    const v = ctrl.value.trim();
+    if(commit){
+      if(field==="due"){
+        if(v && dayDiff(v)<0){ toast("请输入有效的未来时间"); renderAllPage(); return; }
+        if(t.parentId){ const p=byId(t.parentId); if(p&&p.dueAt&&v&&v>p.dueAt) toast("子任务截止时间晚于父任务，请确认"); }
+        t.dueAt = v || null;
+      } else {
+        const n = Number(v);
+        if(v==="" || !Number.isInteger(n) || n<0 || n>10){ toast("优先级需为 0–10 的整数"); renderAllPage(); return; }
+        t.customScore = n;
+      }
+      if(!save()) return;
+    }
+    renderAllPage();
+    if(commit) toast("已更新");
+  };
+  ctrl.onkeydown = e=>{
+    e.stopPropagation();
+    if(e.key==="Enter"){ e.preventDefault(); finish(true); }
+    else if(e.key==="Escape"){ e.preventDefault(); finish(false); }
+  };
+  if(changeOnSelect) ctrl.onchange = ()=>finish(true);
+  ctrl.onblur = ()=>finish(true);
+  ctrl.onclick = e=>e.stopPropagation();
 }
 function rowHTML(t, depth){
   const kids = childrenOf(t.id);
