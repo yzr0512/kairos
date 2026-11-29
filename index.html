@@ -57,7 +57,7 @@
   }
   .task-card.selected .card-rank{background:var(--brand);color:#fff}
   .card-title{flex:1;font-size:14.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .card-score{font-size:11px;color:var(--ink-3);flex:none}
+  .card-score{font-size:11px;color:var(--ink-3);flex:none;font-variant-numeric:tabular-nums;white-space:nowrap}
   .card-caret{font-size:11px;color:var(--ink-3);flex:none;transition:transform .15s}
   .task-card.selected .card-caret{transform:rotate(90deg)}
   .card-detail{margin-top:16px;padding-top:16px;border-top:1px solid var(--line-2)}
@@ -71,15 +71,8 @@
   .chip.due-soon{background:var(--warn-soft);color:var(--warn)}
   .chip.score{background:var(--brand-soft);color:var(--brand)}
   .chip.dep{background:#f0ecfb;color:#7a5cc4}
-  .why-btn{font-size:11.5px;color:var(--ink-3);display:inline-flex;align-items:center;gap:4px;margin-bottom:14px}
-  .why-btn:hover{color:var(--ink-2)}
-  .why-btn .caret{transition:transform .15s;display:inline-block}
-  .why-btn.open .caret{transform:rotate(90deg)}
-  .why-box{display:none;background:var(--bg);border-radius:9px;padding:12px 14px;margin-bottom:14px;font-size:12px;color:var(--ink-2)}
-  .why-box.open{display:block}
-  .why-row{display:flex;justify-content:space-between;padding:2px 0}
-  .why-row b{font-weight:600;color:var(--ink)}
-  .why-total{border-top:1px solid var(--line);margin-top:6px;padding-top:7px;font-weight:600;color:var(--ink)}
+  .score-legend{font-size:11px;color:var(--ink-3);margin-top:15px;padding:0 3px;line-height:1.7}
+  .score-legend b{font-weight:600;color:var(--ink-2)}
   .actions{display:flex;gap:9px;flex-wrap:wrap;padding-top:15px;border-top:1px solid var(--line-2)}
   .btn{padding:9px 17px;border-radius:9px;font-size:13px;font-weight:550;transition:.15s;border:1px solid transparent}
   .btn-primary{background:var(--brand);color:#fff;flex:1;min-width:104px}
@@ -460,7 +453,8 @@ function render(){
 
   const extra = dueTodayCount() - top3.filter(t=>dayDiff(t.dueAt)===0).length;
   main.innerHTML = `<div class="task-list">${top3.map((t,i)=>cardHTML(t,i,selectedId===t.id)).join("")}</div>`
-    + (extra>0?`<div class="more-due">另有 ${extra} 项今日到期，可在「全部任务」中查看</div>`:"");
+    + (extra>0?`<div class="more-due">另有 ${extra} 项今日到期，可在「全部任务」中查看</div>`:"")
+    + SCORE_LEGEND;
   bindCardEvents(top3);
 }
 
@@ -481,25 +475,18 @@ function tagsHTML(t){
   if(s) tags.push(`<span class="chip">已搁置 ${Math.floor((Date.now()-t.createdAt)/86400000)} 天</span>`);
   return tags.length ? `<div class="chips">${tags.join("")}</div>` : "";
 }
-function whyHTML(t){
-  const due=dueScore(t), custom=t.customScore, stale=staleScore(t);
-  const anc = ancestorsOf(t).reduce((m,a)=>Math.max(m,dueScore(a)+a.customScore),0);
+function scoreParts(t){
+  const due = dueScore(t), custom = t.customScore, stale = staleScore(t);
+  const self = due + custom + stale;
+  const anc = ancestorsOf(t).reduce((m,a)=>Math.max(m, dueScore(a)+a.customScore), 0);
   let dep = 0;
-  tasks.forEach(n=>{ if(n.dependsOn.includes(t.id)) dep=Math.max(dep, effectiveScore(n)-baseScore(t)); });
-  dep = Math.max(0, dep);
-  const total = effectiveScore(t);
-  const pinned = t.pinnedDate===todayStr();
-  return `<button class="why-btn" data-why><span class="caret">▸</span> 为什么是它</button>
-  <div class="why-box" data-whybox>
-    <div class="why-row"><span>截止时间</span><b>+${due}</b></div>
-    <div class="why-row"><span>优先级</span><b>+${custom}</b></div>
-    <div class="why-row"><span>搁置时长</span><b>+${stale}</b></div>
-    ${anc>baseScore(t)?`<div class="why-row"><span>来自父任务的提升</span><b>→ ${anc}</b></div>`:''}
-    ${dep>0?`<div class="why-row"><span>解锁后继任务的传导</span><b>→ ${dep+baseScore(t)}</b></div>`:''}
-    ${pinned?`<div class="why-row"><span>今日置顶</span><b>锁定第一</b></div>`:''}
-    <div class="why-row why-total"><span>有效分</span><b>${total}</b></div>
-  </div>`;
+  tasks.forEach(n=>{ if(n.dependsOn.includes(t.id)) dep = Math.max(dep, effectiveScore(n)); });
+  const parts = [`D${due}`, `P${custom}`, `S${stale}`];
+  if(anc > self) parts.push(`I${anc}`);
+  if(dep > Math.max(self, anc)) parts.push(`T${dep}`);
+  return parts.join("|");
 }
+const SCORE_LEGEND = `<div class="score-legend"><b>D</b> 截止时间 · <b>P</b> 优先级 · <b>S</b> 搁置时长（D+P+S 为基础分）· <b>I</b> 来自父任务的提升 · <b>T</b> 解锁后继任务的传导（出现 I/T 时取其中最高分排序）</div>`;
 function progressHTML(t){
   const ps = t.progress || [];
   let h = `<div class="progress-sec"><div class="sec-label">进展</div>`;
@@ -531,7 +518,7 @@ function progressHTML(t){
 }
 function cardHTML(t, i, expanded){
   const rank = i+1;
-  const top = `<div class="card-top"${expanded?` data-toggle="${t.id}"`:''}><span class="card-rank">${rank}</span><span class="card-title">${esc(t.title)}</span><span class="card-score">${effectiveScore(t)} 分</span><span class="card-caret">▸</span></div>`;
+  const top = `<div class="card-top"${expanded?` data-toggle="${t.id}"`:''}><span class="card-rank">${rank}</span><span class="card-title">${esc(t.title)}</span><span class="card-score">${scoreParts(t)}</span><span class="card-caret">▸</span></div>`;
   if(!expanded) return `<div class="task-card collapsed" data-toggle="${t.id}">${top}</div>`;
   const pinned = t.pinnedDate===todayStr();
   return `<div class="task-card selected" id="selectedCard">
@@ -540,7 +527,6 @@ function cardHTML(t, i, expanded){
       ${crumbLine(t)}
       <div class="detail-title">${esc(t.title)}</div>
       ${tagsHTML(t)}
-      ${whyHTML(t)}
       ${progressHTML(t)}
       <div class="actions">
         <button class="btn btn-primary" id="actDone">做完了</button>
@@ -561,11 +547,6 @@ function bindCardEvents(list){
   });
   const t = list.find(x=>x.id===selectedId);
   if(!t) return;
-  const whyBtn = document.querySelector("[data-why]");
-  if(whyBtn) whyBtn.onclick = ()=>{
-    whyBtn.classList.toggle("open");
-    document.querySelector("[data-whybox]").classList.toggle("open");
-  };
   $("#actDone").onclick = ()=>doDone(t);
   $("#actSkip").onclick = ()=>doSkip(t);
   $("#actDefer").onclick = ()=>doDefer(t);
