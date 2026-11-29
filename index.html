@@ -149,6 +149,11 @@
   .all-table .tag.blocked{color:#7a5cc4}
   .all-table .tag.leaf{color:var(--ok)}
   .all-table .tag.parent{color:var(--warn)}
+  .all-table td.editable{cursor:text}
+  .all-table td.editable:hover{background:#f0f4ff;box-shadow:inset 0 0 0 1px var(--line)}
+  .all-table td.editable:hover::after{content:"✎";font-size:10px;color:var(--ink-3);margin-left:5px}
+  .quick-input{width:100%;font:inherit;font-size:12px;padding:3px 5px;border:1px solid var(--brand);border-radius:5px;background:var(--surface);color:var(--ink);font-variant-numeric:tabular-nums}
+  .quick-input:focus{outline:none}
 
   /* 居中弹窗 */
   .mask{position:fixed;inset:0;background:rgba(20,24,40,.28);opacity:0;pointer-events:none;transition:.2s;z-index:20}
@@ -860,7 +865,7 @@ function renderAllPage(){
   const done = tasks.filter(t=>t.status==="done").length;
   const roots = tasks.filter(t=>!t.parentId);
   $("#allContent").innerHTML = `
-    <div class="note">共 ${tasks.length} 项，其中已完成 ${done} 项。点击任意任务可编辑。</div>
+    <div class="note">共 ${tasks.length} 项，其中已完成 ${done} 项。点击任一行编辑任务；点击截止时间或优先级可直接修改。</div>
     <table class="all-table">
       <thead><tr><th>任务</th><th>状态</th><th>截止时间</th><th class="num">优先级</th><th class="num">排序分</th></tr></thead>
       <tbody>${roots.map(r=>rowHTML(r,0)).join("")}</tbody>
@@ -871,6 +876,44 @@ function renderAllPage(){
     if(title && title.trim()){ tasks.push(normalize({title:title.trim(),createdAt:Date.now()})); save(); renderAllPage(); toast("已添加"); }
   };
   document.querySelectorAll(".all-table tbody tr[data-id]").forEach(el=>{ el.onclick = ()=>openEdit(el.dataset.id); });
+  document.querySelectorAll(".all-table td[data-quick]").forEach(el=>{
+    el.onclick = e=>{
+      e.stopPropagation();
+      if(el.querySelector("input")) return;
+      const t = byId(el.dataset.id); if(!t) return;
+      const field = el.dataset.quick;
+      const oldVal = field==="due" ? (t.dueAt||"") : String(t.customScore);
+      el.innerHTML = `<input class="quick-input" type="${field==="due"?"date":"number"}" ${field==="score"?'min="0" max="10" step="1"':''} value="${oldVal}">`;
+      const inp = el.querySelector("input");
+      inp.focus();
+      let settled = false;
+      const finish = (commit)=>{
+        if(settled) return; settled = true;
+        const v = inp.value.trim();
+        if(commit){
+          if(field==="due"){
+            if(v && dayDiff(v)<0){ toast("请输入有效的未来时间"); renderAllPage(); return; }
+            if(t.parentId){ const p=byId(t.parentId); if(p&&p.dueAt&&v&&v>p.dueAt) toast("子任务截止时间晚于父任务，请确认"); }
+            t.dueAt = v || null;
+          } else {
+            const n = Number(v);
+            if(v==="" || !Number.isInteger(n) || n<0 || n>10){ toast("优先级需为 0–10 的整数"); renderAllPage(); return; }
+            t.customScore = n;
+          }
+          if(!save()) return;
+        }
+        renderAllPage();
+        if(commit) toast("已更新");
+      };
+      inp.onkeydown = e=>{
+        e.stopPropagation();
+        if(e.key==="Enter"){ e.preventDefault(); finish(true); }
+        else if(e.key==="Escape"){ e.preventDefault(); finish(false); }
+      };
+      inp.onblur = ()=>finish(true);
+      inp.onclick = e=>e.stopPropagation();
+    };
+  });
 }
 function rowHTML(t, depth){
   const kids = childrenOf(t.id);
@@ -884,8 +927,8 @@ function rowHTML(t, depth){
   return `<tr class="${t.status==='done'?'done':''}" data-id="${t.id}">
     <td><div class="task-cell"><span class="indent" style="width:${depth*16}px"></span><span class="state">${t.status==="done"?"✓":"○"}</span><span class="task-title">${esc(t.title)}</span>${tag}</div></td>
     <td>${t.status==="done"?"已完成":"待处理"}</td>
-    <td>${due}</td>
-    <td class="num">${t.customScore}</td>
+    <td class="editable" data-quick="due" data-id="${t.id}" title="点击修改截止时间">${due}</td>
+    <td class="num editable" data-quick="score" data-id="${t.id}" title="点击修改优先级">${t.customScore}</td>
     <td class="num" title="${scoreParts(t)}">${effectiveScore(t)}</td>
   </tr>` + kids.map(c=>rowHTML(c,depth+1)).join("");
 }
