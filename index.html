@@ -904,6 +904,9 @@ function renderAllPage(){
         el.innerHTML = `<select class="quick-input quick-select">${opts}</select>`;
         const sel = el.querySelector("select");
         sel.focus();
+        if(typeof sel.showPicker==="function"){
+          try{ sel.showPicker(); }catch(_){/* 浏览器不支持时退化为手动点击 */}
+        }
         bindQuick(el, t, field, sel, true);
       }
     };
