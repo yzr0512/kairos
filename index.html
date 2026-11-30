@@ -94,6 +94,7 @@
   .tl-item:last-child{padding-bottom:4px}
   .tl-dot{position:absolute;left:-21px;top:4px;width:8px;height:8px;border-radius:50%;background:var(--brand);border:2px solid var(--bg)}
   .tl-time{font-size:10.5px;color:var(--ink-3);margin-bottom:3px}
+  .tl-latest{display:inline-block;font-size:10px;color:var(--brand);background:var(--brand-soft);border-radius:4px;padding:0 5px;margin-right:6px;line-height:16px;vertical-align:1px}
   .tl-text{font-size:12.5px;color:var(--ink-2);line-height:1.6;white-space:pre-wrap;word-break:break-word}
   .tl-edit{font-size:11px;color:var(--brand);margin-top:4px}
   .tl-edit:hover{text-decoration:underline}
@@ -182,6 +183,8 @@
   /* 表单 */
   .field{margin-bottom:18px}
   .field label{display:block;font-size:12px;font-weight:600;color:var(--ink-2);margin-bottom:7px}
+  /* 选项行是 label，但必须覆盖上面的 display:block，否则勾选框与文字会竖排 */
+  .field .opt{display:flex;margin-bottom:0}
   .field label.status-label{display:flex;align-items:center;gap:8px;cursor:pointer;margin-bottom:0}
   .field label.status-label input{accent-color:var(--brand);width:15px;height:15px;flex:none}
   .field label.status-label.readonly{cursor:default;color:var(--ink-3)}
@@ -214,6 +217,20 @@
   .opt input{accent-color:var(--brand);width:14px;height:14px}
   .opt.disabled{opacity:.4;cursor:not-allowed}
   .opt .why{font-size:10.5px;color:var(--ink-3);margin-left:auto}
+  /* 前置任务层级列表：仅用缩进表示层级 */
+  .dep-list{padding:3px 0}
+  .dep-tree{padding:2px 0}
+  .dep-group{padding-left:20px}
+  .dep-tree > .dep-group{padding-left:0}
+  .opt.dep-row{align-items:flex-start;gap:6px;padding:8px 11px;border-bottom:none}
+  .opt.dep-row.group-row{cursor:default;color:var(--ink-3)}
+  .opt.dep-row.group-row:hover{background:transparent}
+  .opt.dep-row input{margin-top:2px}
+  .dep-check-ph{width:14px;height:14px;flex:none;margin-top:2px}
+  .dep-main{flex:1;min-width:0}
+  .dep-title{display:block;font-size:13px;line-height:1.4;overflow-wrap:anywhere}
+  .group-row .dep-title{font-weight:600;color:var(--ink-2)}
+  .dep-state{font-size:10.5px;color:var(--ink-3);flex:none;line-height:18px;margin-left:auto}
 
   /* toast */
   .toasts{position:fixed;bottom:26px;left:50%;transform:translateX(-50%);z-index:30;display:flex;flex-direction:column;gap:8px;align-items:center;pointer-events:none}
@@ -509,23 +526,24 @@ function scoreParts(t){
 }
 const SCORE_LEGEND = `<div class="score-legend"><b>D</b> 截止时间 · <b>P</b> 优先级 · <b>S</b> 搁置时长（D+P+S 为基础分）· <b>I</b> 来自父任务的提升 · <b>T</b> 解锁后继任务的传导（出现 I/T 时取其中最高分排序）</div>`;
 function progressHTML(t, scope){
-  const all = (t.progress||[]).slice().sort((a,b)=>a.createdAt-b.createdAt);
+  const all = (t.progress||[]).slice().sort((a,b)=>b.createdAt-a.createdAt);
   const collapsed = progressCollapsed.has(t.id);
   const showAll = progressShowAll.has(t.id);
-  const shown = showAll ? all : all.slice(-3);
+  const shown = showAll ? all : all.slice(0,3);
   const hidden = all.length - shown.length;
-  const items = shown.map(p=>{
+  const items = shown.map((p,i)=>{
     const d = new Date(p.createdAt);
     const ts = `${d.getMonth()+1}月${d.getDate()}日 ${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`;
     const stamp = `${ts}${p.updatedAt?' · 已编辑':''}`;
+    const mark = i===0 ? '<span class="tl-latest">最新</span>' : '';
     return `<div class="tl-item" data-pid="${p.id}"><div class="tl-dot"></div><div class="tl-body">
       <div class="tl-view">
-        <div class="tl-time">${stamp}</div>
+        <div class="tl-time">${mark}${stamp}</div>
         <div class="tl-text">${esc(p.text)}</div>
         <button class="tl-edit" data-act="editProg" data-id="${p.id}">编辑</button>
       </div>
       <div class="tl-form hidden">
-        <div class="tl-time">${stamp}</div>
+        <div class="tl-time">${mark}${stamp}</div>
         <textarea class="prog-edit-input" data-role="editInput">${esc(p.text)}</textarea>
         <div class="tl-actions"><button class="mini-btn primary" data-act="saveProg" data-id="${p.id}">保存</button><button class="mini-btn" data-act="cancelProg" data-id="${p.id}">取消</button><button class="mini-btn danger" data-act="delProg" data-id="${p.id}">删除</button></div>
       </div>
@@ -740,19 +758,72 @@ function setStatusCascade(t, done){
   }
   return true;
 }
+// 前置任务按父子层级缩进展示；标题重复时用悬停提示完整路径，避免不同父任务下的同名子任务混淆
+function depOptionsHTML(self){
+  const allById = new Map(tasks.map(x=>[x.id,x]));
+  const candidateIds = new Set(tasks.filter(x=>x.id!==self.id && x.status!=="done").map(x=>x.id));
+  // 已完成祖先只有在包含候选后代时才作为分组行出现，避免无意义的占位行
+  const groupIds = new Set();
+  candidateIds.forEach(cid=>{
+    let p = allById.get(cid).parentId;
+    const guard = new Set([cid]);
+    while(p && allById.has(p) && p!==self.id && !guard.has(p)){
+      guard.add(p);
+      if(!candidateIds.has(p)) groupIds.add(p);
+      p = allById.get(p).parentId;
+    }
+  });
+  const titleCount = new Map();
+  candidateIds.forEach(cid=>{
+    const title = allById.get(cid).title.trim();
+    titleCount.set(title,(titleCount.get(title)||0)+1);
+  });
+  const children = new Map();
+  tasks.forEach(x=>{
+    if(x.id===self.id || (!candidateIds.has(x.id) && !groupIds.has(x.id))) return;
+    const p = x.parentId && allById.has(x.parentId) && x.parentId!==self.id ? x.parentId : null;
+    if(!children.has(p)) children.set(p,[]);
+    children.get(p).push(x);
+  });
+  children.forEach(arr=>arr.sort((a,b)=>a.createdAt-b.createdAt));
+
+  if(!candidateIds.size) return "";
+  const seen = new Set();
+  const renderNode = (node, path)=>{
+    if(seen.has(node.id)) return "";
+    seen.add(node.id);
+    const selectable = candidateIds.has(node.id);
+    const dupTitle = titleCount.get(node.title.trim())>1;
+    const location = path.length ? path.join(" › ") : (node.parentId===self.id ? self.title : "");
+    const pathText = dupTitle && location ? `位于：${location}` : "";
+    const kidsHTML = (children.get(node.id)||[])
+      .map(c=>renderNode(c, path.concat(node.title)))
+      .join("");
+    return `<div class="dep-item">
+      <label class="opt dep-row${selectable?"":" group-row"}"${pathText?` title="${esc(pathText)}"`:""}>
+        ${selectable?`<input type="checkbox" value="${node.id}" ${self.dependsOn.includes(node.id)?"checked":""}>`:'<span class="dep-check-ph"></span>'}
+        <span class="dep-main"><span class="dep-title">${esc(node.title)}</span></span>
+        ${selectable?"":'<span class="dep-state">仅分组</span>'}
+      </label>
+      ${kidsHTML?`<div class="dep-group">${kidsHTML}</div>`:""}
+    </div>`;
+  };
+  let html = (children.get(null)||[]).map(r=>renderNode(r,[])).join("");
+  // 父链异常（成环）或遗漏的候选任务兜底展示，保证每个可选任务都出现
+  tasks.forEach(x=>{ if(candidateIds.has(x.id) && !seen.has(x.id)) html += renderNode(x,[]); });
+  return `<div class="dep-tree"><div class="dep-group">${html}</div></div>`;
+}
 function openEdit(id){
   const t = byId(id); if(!t){ toast("任务已不存在"); return; }
   const path = ancestorsOf(t).reverse().map(a=>a.title).join(" › ") || "根节点";
-  let depOpts = tasks.filter(x=>x.id!==id && x.status!=="done").map(x=>
-    `<label class="opt"><input type="checkbox" value="${x.id}" ${t.dependsOn.includes(x.id)?"checked":""}><span>${esc(x.title)}</span></label>`
-  ).join("");
+  const depOpts = depOptionsHTML(t);
   openDrawer("任务信息", `
     <div class="note">层级路径：${esc(path)}</div>
     <div class="field"><label>任务标题</label><input type="text" id="fTitle" maxlength="200" value="${esc(t.title)}"><div class="err" id="eTitle"></div></div>
     <div class="field"><label class="status-label${isLeaf(t)?"":" readonly"}"><input type="checkbox" id="fDone" ${t.status==="done"?"checked":""} ${isLeaf(t)?"":"disabled"}><span>已完成</span><span class="hint">${isLeaf(t)?"取消勾选可恢复为待处理":"由子任务完成情况自动判定，不可直接修改"}</span></label><div class="err" id="eDone"></div></div>
     <div class="field"><label>截止时间<span class="hint">留空表示无期限</span></label><input type="datetime-local" id="fDue" value="${t.dueAt?t.dueAt+"T09:00":""}"><div class="err" id="eDue"></div></div>
     <div class="field"><label>优先级<span class="hint">数值越大任务次序越靠前</span></label><div class="score-row"><input type="range" id="fScore" min="0" max="10" step="1" value="${t.customScore}"><span class="score-val" id="scoreVal">${t.customScore}</span></div></div>
-    <div class="field"><label>前置任务<span class="hint">全部完成后本任务才可执行</span></label><div class="opt-list" id="depList">${depOpts||'<div class="opt" style="color:var(--ink-3)">暂无可选任务</div>'}</div><div class="err" id="eDep"></div></div>
+    <div class="field"><label>前置任务<span class="hint">按层级展示，全部完成后本任务才可执行</span></label><div class="opt-list dep-list" id="depList">${depOpts||'<div class="opt" style="color:var(--ink-3)">暂无可选任务</div>'}</div><div class="err" id="eDep"></div></div>
     ${progressHTML(t,"edit")}
     <div class="save-row"><button class="btn btn-primary" id="saveEdit">保存</button><button class="btn btn-ghost" id="cancelEdit">取消</button></div>
     <div class="sub-actions" style="margin-top:18px"><button class="sub-btn" id="gotoDecompose">分解子任务</button><button class="sub-btn" id="gotoMove">移动到…</button></div>
