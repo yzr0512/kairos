@@ -67,7 +67,7 @@
   .detail-title{font-size:18px;font-weight:650;line-height:1.4;margin-bottom:12px;word-break:break-word}
   .chips{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:13px}
   .chip{font-size:11px;padding:3px 9px;border-radius:20px;background:var(--line-2);color:var(--ink-2);white-space:nowrap}
-  .chip.due-today{background:var(--danger-soft);color:var(--danger);font-weight:600}
+  .chip.due-today,.chip.due-overdue{background:var(--danger-soft);color:var(--danger);font-weight:600}
   .chip.due-soon{background:var(--warn-soft);color:var(--warn)}
   .chip.score{background:var(--brand-soft);color:var(--brand)}
   .chip.dep{background:#f0ecfb;color:#7a5cc4}
@@ -385,22 +385,30 @@ const isBlocked = t => t.dependsOn.some(id => { const p=byId(id); return !p || p
 const ancestorsOf = t => { const out=[]; let p=t.parentId; while(p){ const x=byId(p); if(!x||out.includes(x))break; out.push(x); p=x.parentId; } return out; };
 
 /* ---------- 优先级算法 ---------- */
+const overdueDays = t => {
+  if(t.status==="done") return 0;
+  const d = dayDiff(t.dueAt);
+  return d===null || d>=0 ? 0 : -d;
+};
 const dueScore = t => {
   const d = dayDiff(t.dueAt);
   if(d===null) return 0;
-  if(d<=0) return 4;
+  // 逾期加分直接并入截止分：每逾期 1 天 +1，不封顶；已完成任务不再计
+  if(d<0) return 4 + overdueDays(t);
+  if(d===0) return 4;
   if(d<=3) return 3;
   if(d<=7) return 2;
   return 0;
 };
+const inheritedScore = t => dueScore(t) + t.customScore;
 const staleScore = t => {
   if(t.status==="done") return 0;
   const d = Math.floor((Date.now()-t.createdAt)/86400000);
   return d>=7 ? 2 : d>=3 ? 1 : 0;
 };
 const baseScore = t => {
-  let s = dueScore(t) + t.customScore + staleScore(t);
-  ancestorsOf(t).forEach(a => { s = Math.max(s, dueScore(a)+a.customScore); });
+  let s = inheritedScore(t) + staleScore(t);
+  ancestorsOf(t).forEach(a => { s = Math.max(s, inheritedScore(a)); });
   return s;
 };
 function effectiveScore(t, seen){
@@ -504,7 +512,8 @@ function crumbLine(t){
 function tagsHTML(t){
   const tags = [];
   const d = dayDiff(t.dueAt);
-  if(d===0) tags.push('<span class="chip due-today">今天到期</span>');
+  if(d!==null && d<0) tags.push(`<span class="chip due-overdue">逾期 ${-d} 天</span>`);
+  else if(d===0) tags.push('<span class="chip due-today">今天到期</span>');
   else if(d!==null && d>0 && d<=3) tags.push(`<span class="chip due-soon">${d} 天后到期</span>`);
   else if(d!==null && d>3) tags.push(`<span class="chip">${d} 天后到期</span>`);
   if(t.customScore) tags.push(`<span class="chip score">优先级 ${t.customScore}</span>`);
@@ -516,7 +525,7 @@ function tagsHTML(t){
 function scoreParts(t){
   const due = dueScore(t), custom = t.customScore, stale = staleScore(t);
   const self = due + custom + stale;
-  const anc = ancestorsOf(t).reduce((m,a)=>Math.max(m, dueScore(a)+a.customScore), 0);
+  const anc = ancestorsOf(t).reduce((m,a)=>Math.max(m, inheritedScore(a)), 0);
   let dep = 0;
   tasks.forEach(n=>{ if(n.dependsOn.includes(t.id)) dep = Math.max(dep, effectiveScore(n)); });
   const parts = [`D${due}`, `P${custom}`, `S${stale}`];
@@ -524,7 +533,7 @@ function scoreParts(t){
   if(dep > Math.max(self, anc)) parts.push(`T${dep}`);
   return parts.join(" | ");
 }
-const SCORE_LEGEND = `<div class="score-legend"><b>D</b> 截止时间 · <b>P</b> 优先级 · <b>S</b> 搁置时长（D+P+S 为基础分）· <b>I</b> 来自父任务的提升 · <b>T</b> 解锁后继任务的传导（出现 I/T 时取其中最高分排序）</div>`;
+const SCORE_LEGEND = `<div class="score-legend"><b>D</b> 截止时间（含逾期加分，每逾期 1 天 +1，不封顶）· <b>P</b> 优先级 · <b>S</b> 搁置时长（D+P+S 为基础分）· <b>I</b> 来自父任务的提升 · <b>T</b> 解锁后继任务的传导（出现 I/T 时取其中最高分排序）</div>`;
 function progressHTML(t, scope){
   const all = (t.progress||[]).slice().sort((a,b)=>b.createdAt-a.createdAt);
   const collapsed = progressCollapsed.has(t.id);
@@ -1020,7 +1029,8 @@ function rowHTML(t, depth){
   else if(isBlocked(t)) tag = `<span class="tag blocked">等待前置</span>`;
   else tag = `<span class="tag leaf">可执行</span>`;
   if(t.deferDate===todayStr()) tag += `<span class="tag">今天不做</span>`;
-  const due = t.dueAt ? (dayDiff(t.dueAt)===0 ? "今天到期" : t.dueAt) : "—";
+  const dd = dayDiff(t.dueAt);
+  const due = t.dueAt ? (dd===0 ? "今天到期" : dd<0 && t.status!=="done" ? `${t.dueAt}（逾期 ${-dd} 天）` : t.dueAt) : "—";
   return `<tr class="${t.status==='done'?'done':''}" data-id="${t.id}">
     <td><div class="task-cell"><span class="indent" style="width:${depth*16}px"></span><span class="state">${t.status==="done"?"✓":"○"}</span><span class="task-title">${esc(t.title)}</span>${tag}</div></td>
     <td>${t.status==="done"?"已完成":"待处理"}</td>
