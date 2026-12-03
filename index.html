@@ -80,6 +80,12 @@
   .btn-ghost{background:var(--surface);border-color:var(--line);color:var(--ink-2)}
   .btn-ghost:hover{border-color:var(--ink-3);color:var(--ink)}
   .btn:disabled{opacity:.45;cursor:not-allowed}
+  .timer-btn{font-variant-numeric:tabular-nums;white-space:nowrap}
+  .timer-btn.running{background:var(--brand-soft);border-color:transparent;color:var(--brand)}
+  .timer-btn.paused{background:var(--warn-soft);border-color:transparent;color:var(--warn)}
+  .timer-act{font-size:11px;font-weight:500;opacity:.75;margin-left:5px}
+  .timer-stop{border:0;background:transparent;color:var(--ink-3);font-size:18px;line-height:1;padding:0 2px;cursor:pointer}
+  .timer-stop:hover{color:var(--danger)}
   .sub-actions{display:flex;gap:16px;margin-top:13px}
   .sub-btn{font-size:12px;color:var(--ink-3);padding:3px 0}
   .sub-btn:hover{color:var(--brand)}
@@ -309,6 +315,8 @@
 "use strict";
 
 const KEY = "kairos.tasks.v1";
+const TIMER_KEY = "kairos.timer.v1";
+const TIMER_MS = 30 * 60 * 1000;
 const $ = (s) => document.querySelector(s);
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; };
@@ -352,6 +360,83 @@ function resetDaily(){
     if(x.pinnedDate && x.pinnedDate !== t){ x.pinnedDate = null; changed = true; }
   });
   if(changed) save();
+}
+
+/* ---------- 专注计时器 ---------- */
+let timer = null;
+const fmtTime = ms => {
+  const s = Math.ceil(Math.max(0, ms)/1000);
+  return `${String(Math.floor(s/60)).padStart(2,"0")}:${String(s%60).padStart(2,"0")}`;
+};
+const timerRemaining = () => {
+  if(!timer) return 0;
+  return timer.running ? Math.max(0, timer.endAt-Date.now()) : Math.max(0, timer.remainingMs);
+};
+function loadTimer(){
+  let o = null;
+  try{ o = JSON.parse(localStorage.getItem(TIMER_KEY) || "null"); }catch(e){}
+  if(!o || typeof o.remainingMs!=="number" || o.remainingMs<=0) return;
+  timer = {
+    taskId: o.taskId,
+    remainingMs: Math.min(o.remainingMs, TIMER_MS),
+    running: !!o.running,
+    endAt: o.running ? (Number(o.endAt) || Date.now()+o.remainingMs) : null
+  };
+  if(timer.running && Date.now()>=timer.endAt){
+    const done = byId(timer.taskId);
+    timer = null; saveTimer();
+    setTimeout(()=>toast(`${done?`「${done.title}」`:"任务"} 30 分钟专注结束`), 0);
+  }
+}
+function saveTimer(){
+  try{
+    if(timer) localStorage.setItem(TIMER_KEY, JSON.stringify(timer));
+    else localStorage.removeItem(TIMER_KEY);
+  }catch(e){}
+}
+function timerControlHTML(t){
+  if(!timer || timer.taskId!==t.id){
+    return `<button class="btn btn-ghost timer-btn" data-act="timer" data-id="${t.id}" title="启动 30 分钟计时器">⏱ 30:00</button>`;
+  }
+  const running = timer.running;
+  return `<button class="btn btn-ghost timer-btn ${running?"running":"paused"}" data-act="timer" data-id="${t.id}" title="${running?"暂停":"继续"}计时">
+      <span data-timer-time>${fmtTime(timerRemaining())}</span><span class="timer-act">${running?"暂停":"继续"}</span>
+    </button>
+    <button class="timer-stop" data-act="timerStop" title="结束计时">×</button>`;
+}
+function toggleTimer(id){
+  if(timer && timer.taskId===id){
+    if(timer.running){
+      timer.remainingMs = timerRemaining(); timer.endAt = null; timer.running = false;
+      toast("计时已暂停");
+    }else{
+      timer.running = true; timer.endAt = Date.now()+timer.remainingMs;
+      toast("计时继续");
+    }
+  }else{
+    const switching = !!timer;
+    timer = { taskId:id, endAt:Date.now()+TIMER_MS, remainingMs:TIMER_MS, running:true };
+    toast(switching ? "已切换到当前任务，30 分钟计时开始" : "30 分钟计时开始");
+  }
+  saveTimer(); render();
+}
+function stopTimer(quiet){
+  if(!timer) return;
+  timer = null; saveTimer(); render();
+  if(!quiet) toast("计时已结束");
+}
+function clearTaskTimer(id){
+  if(timer && timer.taskId===id){ timer = null; saveTimer(); }
+}
+function tickTimer(){
+  if(!timer) return;
+  if(timer.running && Date.now()>=timer.endAt){
+    const done = byId(timer.taskId);
+    timer = null; saveTimer(); render();
+    toast(`${done?`「${done.title}」`:"任务"} 30 分钟专注结束`);
+    return;
+  }
+  document.querySelectorAll("[data-timer-time]").forEach(el=>{ el.textContent = fmtTime(timerRemaining()); });
 }
 
 /* ---------- 示例数据 ---------- */
@@ -625,6 +710,7 @@ function cardHTML(t, i, expanded){
         <button class="btn btn-primary" id="actDone">做完了</button>
         <button class="btn btn-ghost" id="actSkip">换一个</button>
         <button class="btn btn-ghost" id="actDefer">今天不做</button>
+        ${timerControlHTML(t)}
       </div>
       <div class="sub-actions">
         <button class="sub-btn" id="actDecompose">分解</button>
@@ -635,6 +721,12 @@ function cardHTML(t, i, expanded){
   </div>`;
 }
 function bindCardEvents(list){
+  document.querySelectorAll("[data-act=\"timer\"]").forEach(btn=>{
+    btn.onclick = e=>{ e.stopPropagation(); toggleTimer(btn.dataset.id); };
+  });
+  document.querySelectorAll("[data-act=\"timerStop\"]").forEach(btn=>{
+    btn.onclick = e=>{ e.stopPropagation(); stopTimer(); };
+  });
   document.querySelectorAll("[data-toggle]").forEach(el=>{
     el.onclick = ()=>selectTask(el.dataset.toggle);
   });
@@ -689,6 +781,7 @@ function doDone(t){
   const snapshot = JSON.stringify(tasks);
   const doneIds = [t.id];
   t.status = "done"; t.completedAt = Date.now();
+  clearTaskTimer(t.id);
   let p = t.parentId;
   while(p){
     const parent = byId(p);
@@ -706,11 +799,13 @@ function doDone(t){
 }
 function doSkip(t){
   if(pool().length<=1){ toast("没有别的任务了"); return; }
+  clearTaskTimer(t.id);
   t.skipDate = todayStr(); save(); render();
   toast("已换一个");
 }
 function doDefer(t){
   const snapshot = JSON.stringify(tasks);
+  clearTaskTimer(t.id);
   t.deferDate = todayStr();
   if(t.pinnedDate===todayStr()) t.pinnedDate=null;
   save(); render();
@@ -723,7 +818,7 @@ function doPin(t){
   toast(t.pinnedDate?"已置顶，锁定今日第一位":"已取消置顶");
 }
 function resetStore(){
-  localStorage.removeItem(KEY); storeBroken=false; load(); resetDaily(); render();
+  localStorage.removeItem(KEY); timer=null; saveTimer(); storeBroken=false; load(); resetDaily(); render();
   toast("本地数据已重置");
 }
 
@@ -1100,7 +1195,9 @@ $("#capture").addEventListener("keydown", e=>{
 /* ---------- 启动 ---------- */
 load();
 resetDaily();
+loadTimer();
 render();
+setInterval(tickTimer, 1000);
 </script>
 </body>
 </html>
