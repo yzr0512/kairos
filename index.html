@@ -947,6 +947,30 @@ function depOptionsHTML(self){
   tasks.forEach(x=>{ if(candidateIds.has(x.id) && !seen.has(x.id)) html += renderNode(x,[]); });
   return `<div class="dep-tree"><div class="dep-group">${html}</div></div>`;
 }
+/* ---------- 新建任务 ---------- */
+function openAddTask(){
+  openDrawer("新建任务", `
+    <div class="field"><label>任务标题</label><input type="text" id="newTitle" maxlength="200" placeholder="输入任务标题"><div class="err" id="newErr"></div></div>
+    <div class="field"><label>截止时间<span class="hint">留空表示无期限</span></label><input type="date" id="newDue"></div>
+    <div class="field"><label>优先级<span class="hint">数值越大任务次序越靠前</span></label><div class="score-row"><input type="range" id="newScore" min="0" max="10" step="1" value="0"><span class="score-val" id="newScoreVal">0</span></div></div>
+    <div class="save-row"><button class="btn btn-primary" id="saveNew">创建</button><button class="btn btn-ghost" id="cancelNew">取消</button></div>`);
+  $("#newScore").oninput = e => $("#newScoreVal").textContent = e.target.value;
+  $("#cancelNew").onclick = closeDrawer;
+  const submit = ()=>{
+    const title = $("#newTitle").value.trim();
+    const dueRaw = $("#newDue").value;
+    $("#newErr").textContent = "";
+    if(!title){ $("#newErr").textContent="标题不能为空"; return; }
+    if(title.length>200){ $("#newErr").textContent="标题不能超过 200 字"; return; }
+    if(dueRaw && dayDiff(dueRaw)<0){ $("#newErr").textContent="请输入有效的未来时间"; return; }
+    tasks.push(normalize({ title, dueAt:dueRaw||null, customScore:Number($("#newScore").value), createdAt:Date.now() }));
+    save(); closeDrawer(); refreshBoth(); toast("已创建任务");
+  };
+  $("#saveNew").onclick = submit;
+  $("#newTitle").onkeydown = e => { if(e.key==="Enter"){ e.preventDefault(); submit(); } };
+  $("#newTitle").focus();
+}
+
 function openEdit(id){
   const t = byId(id); if(!t){ toast("任务已不存在"); return; }
   const path = ancestorsOf(t).reverse().map(a=>a.title).join(" › ") || "根节点";
@@ -1084,10 +1108,7 @@ function renderAllPage(){
       <tbody>${roots.map(r=>rowHTML(r,0)).join("")}</tbody>
     </table>
     <button class="btn btn-ghost" id="addTask" style="margin-top:18px;width:100%">＋ 新建任务</button>`;
-  $("#addTask").onclick = ()=>{
-    const title = prompt("输入任务标题");
-    if(title && title.trim()){ tasks.push(normalize({title:title.trim(),createdAt:Date.now()})); save(); renderAllPage(); toast("已添加"); }
-  };
+  $("#addTask").onclick = openAddTask;
   document.querySelectorAll(".all-table tbody tr[data-id]").forEach(el=>{ el.onclick = ()=>openEdit(el.dataset.id); });
   document.querySelectorAll(".all-table td[data-quick]").forEach(el=>{
     el.onclick = e=>{
