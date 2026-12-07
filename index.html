@@ -71,6 +71,7 @@
   .chip.due-soon{background:var(--warn-soft);color:var(--warn)}
   .chip.score{background:var(--brand-soft);color:var(--brand)}
   .chip.dep{background:#f0ecfb;color:#7a5cc4}
+  .chip.waiting{background:var(--warn-soft);color:var(--warn);font-weight:600}
   .score-legend{font-size:11px;color:var(--ink-3);margin-top:15px;padding:0 3px;line-height:1.7}
   .score-legend b{font-weight:600;color:var(--ink-2)}
   .actions{display:flex;gap:9px;flex-wrap:wrap;padding-top:15px;border-top:1px solid var(--line-2)}
@@ -79,6 +80,8 @@
   .btn-primary:hover{background:#255ed4}
   .btn-ghost{background:var(--surface);border-color:var(--line);color:var(--ink-2)}
   .btn-ghost:hover{border-color:var(--ink-3);color:var(--ink)}
+  .btn-wait{background:var(--warn-soft);border-color:transparent;color:var(--warn);flex:1;min-width:104px}
+  .btn-wait:hover{border-color:var(--warn);color:var(--warn)}
   .btn:disabled{opacity:.45;cursor:not-allowed}
   .timer-btn{font-variant-numeric:tabular-nums;white-space:nowrap}
   .timer-btn.running{background:var(--brand-soft);border-color:transparent;color:var(--brand)}
@@ -166,6 +169,7 @@
   .all-table .task-title{flex:1;min-width:0;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .all-table .tag{font-size:10px;color:var(--ink-3);flex:none}
   .all-table .tag.blocked{color:#7a5cc4}
+  .all-table .tag.waiting{color:var(--warn);font-weight:600}
   .all-table .tag.leaf{color:var(--ok)}
   .all-table .tag.parent{color:var(--warn)}
   .all-table td.editable{cursor:text;position:relative}
@@ -337,7 +341,7 @@ let storeBroken = false;
 function normalize(t){
   return {
     id: t.id || uid(), title: t.title || "",
-    status: t.status === "done" ? "done" : "pending",
+    status: ["done","waiting"].includes(t.status) ? t.status : "pending",
     createdAt: t.createdAt || Date.now(), completedAt: t.completedAt || null,
     dueAt: t.dueAt || null, customScore: Number(t.customScore) || 0,
     parentId: t.parentId || null, dependsOn: Array.isArray(t.dependsOn) ? t.dependsOn : [],
@@ -485,6 +489,9 @@ function seed(){
     mk({id:"demo-d1", title:"收集本周项目数据", createdAt:ago(2), dueAt:shift(7), parentId:"demo-d"}),
     mk({id:"demo-d2", title:"整理成汇报 PPT", createdAt:ago(2), dueAt:shift(2), parentId:"demo-d"}),
     mk({id:"demo-e", title:"更新项目文档", createdAt:ago(10)}),
+    mk({id:"demo-g", title:"等法务确认合同条款", createdAt:ago(6), status:"waiting", customScore:5, progress:[
+      {id:"p4", text:"合同已发给法务，等待反馈", createdAt:ago(2)}
+    ]}),
     mk({id:"demo-f", title:"预约年度体检", createdAt:ago(12), status:"done", completedAt:Date.now()-3600000})
   ];
 }
@@ -494,6 +501,7 @@ const byId = id => tasks.find(t=>t.id===id);
 const childrenOf = id => tasks.filter(t=>t.parentId===id);
 const isLeaf = t => childrenOf(t.id).length === 0;
 const isBlocked = t => t.dependsOn.some(id => { const p=byId(id); return !p || p.status!=="done"; });
+const isWaiting = t => t.status === "waiting";
 const ancestorsOf = t => { const out=[]; let p=t.parentId; while(p){ const x=byId(p); if(!x||out.includes(x))break; out.push(x); p=x.parentId; } return out; };
 
 /* ---------- 优先级算法 ---------- */
@@ -540,6 +548,9 @@ function pool(){
     if(ap!==bp) return ap?-1:1;
     const d = effectiveScore(b)-effectiveScore(a);
     if(d!==0) return d;
+    // 排序分相同时，「可执行」优先于「等待别人」
+    const aw=isWaiting(a), bw=isWaiting(b);
+    if(aw!==bw) return aw?1:-1;
     return a.createdAt-b.createdAt;
   });
 }
@@ -624,6 +635,7 @@ function crumbLine(t){
 }
 function tagsHTML(t){
   const tags = [];
+  if(isWaiting(t)) tags.push('<span class="chip waiting">等待别人</span>');
   const d = dayDiff(t.dueAt);
   if(d!==null && d<0) tags.push(`<span class="chip due-overdue">逾期 ${-d} 天</span>`);
   else if(d===0) tags.push('<span class="chip due-today">今天到期</span>');
@@ -735,10 +747,12 @@ function cardHTML(t, i, expanded){
       ${tagsHTML(t)}
       ${progressHTML(t,"home")}
       <div class="actions">
-        <button class="btn btn-primary" id="actDone">做完了</button>
+        ${isWaiting(t)
+          ? '<button class="btn btn-primary" id="actResume">恢复可执行</button>'
+          : '<button class="btn btn-primary" id="actDone">做完了</button><button class="btn btn-wait" id="actWait">等待别人</button>'}
         <button class="btn btn-ghost" id="actSkip">换一个</button>
         <button class="btn btn-ghost" id="actDefer">今天不做</button>
-        ${timerControlHTML(t)}
+        ${isWaiting(t) ? "" : timerControlHTML(t)}
       </div>
       <div class="sub-actions">
         <button class="sub-btn" id="actDecompose">分解</button>
@@ -760,7 +774,9 @@ function bindCardEvents(list){
   });
   const t = list.find(x=>x.id===selectedId);
   if(!t) return;
-  $("#actDone").onclick = ()=>doDone(t);
+  if($("#actResume")) $("#actResume").onclick = ()=>doResume(t);
+  if($("#actDone")) $("#actDone").onclick = ()=>doDone(t);
+  if($("#actWait")) $("#actWait").onclick = ()=>doWait(t);
   $("#actSkip").onclick = ()=>doSkip(t);
   $("#actDefer").onclick = ()=>doDefer(t);
   $("#actPin").onclick = ()=>doPin(t);
@@ -825,6 +841,17 @@ function doDone(t){
     tasks = JSON.parse(snapshot); save(); render();
   });
 }
+function doResume(t){
+  if(!isWaiting(t)) return;
+  setTaskStatus(t, "pending");
+  save(); render();
+  toast("已恢复为可执行");
+}
+function doWait(t){
+  if(!setTaskStatus(t, "waiting")) return;
+  save(); render();
+  toast("已标记为等待别人");
+}
 function doSkip(t){
   if(pool().length<=1){ toast("没有别的任务了"); return; }
   clearTaskTimer(t.id);
@@ -867,10 +894,12 @@ function refreshBoth(){
   render();
   if(!$("#allPage").classList.contains("hidden")) renderAllPage();
 }
-// 编辑面板里修改完成状态：叶子任务可自由切换；父任务按子任务级联判定
-function setStatusCascade(t, done){
+// 编辑面板里修改状态：叶子任务可自由切换三态；父任务按子任务级联判定
+// status: pending（可执行）/ waiting（等待别人）/ done（已完成）
+function setTaskStatus(t, status){
   if(!isLeaf(t)) return false;
-  if(done){
+  const wasDone = t.status==="done";
+  if(status==="done"){
     t.status="done"; t.completedAt=Date.now();
     let p=t.parentId;
     while(p){
@@ -880,14 +909,17 @@ function setStatusCascade(t, done){
       } else break;
     }
   }else{
-    t.status="pending"; t.completedAt=null;
-    // 撤销完成时，级联回退因此自动完成的祖先
-    let p=t.parentId;
-    while(p){
-      const parent=byId(p); if(!parent||parent.status!=="done") break;
-      parent.status="pending"; parent.completedAt=null; p=parent.parentId;
+    t.status=status; t.completedAt=null;
+    // 从完成态切走时，级联回退因此自动完成的祖先
+    if(wasDone){
+      let p=t.parentId;
+      while(p){
+        const parent=byId(p); if(!parent||parent.status!=="done") break;
+        parent.status="pending"; parent.completedAt=null; p=parent.parentId;
+      }
     }
   }
+  if(status!=="pending") clearTaskTimer(t.id);
   return true;
 }
 // 前置任务按父子层级缩进展示；标题重复时用悬停提示完整路径，避免不同父任务下的同名子任务混淆
@@ -976,7 +1008,12 @@ function openEdit(id){
   openDrawer("任务信息", `
     <div class="note">层级路径：${esc(path)}</div>
     <div class="field"><label>任务标题</label><input type="text" id="fTitle" maxlength="200" value="${esc(t.title)}"><div class="err" id="eTitle"></div></div>
-    <div class="field"><label class="status-label${isLeaf(t)?"":" readonly"}"><input type="checkbox" id="fDone" ${t.status==="done"?"checked":""} ${isLeaf(t)?"":"disabled"}><span>已完成</span><span class="hint">${isLeaf(t)?"取消勾选可恢复为待处理":"由子任务完成情况自动判定，不可直接修改"}</span></label><div class="err" id="eDone"></div></div>
+    <div class="field"><label>任务状态${isLeaf(t)?"":'<span class="hint">由子任务完成情况自动判定，不可直接修改</span>'}</label>
+      <div class="opt-list" id="statusOpts">
+        <label class="opt"><input type="radio" name="fStatus" value="pending" ${!isLeaf(t)?"disabled":""} ${t.status==="pending"?"checked":""}><span>待处理</span><span class="hint">可执行</span></label>
+        <label class="opt"><input type="radio" name="fStatus" value="waiting" ${!isLeaf(t)?"disabled":""} ${t.status==="waiting"?"checked":""}><span>等待别人</span><span class="hint">不可执行，按排序分展示在首页跟踪进展</span></label>
+        <label class="opt"><input type="radio" name="fStatus" value="done" ${!isLeaf(t)?"disabled":""} ${t.status==="done"?"checked":""}><span>已完成</span></label>
+      </div><div class="err" id="eStatus"></div></div>
     <div class="field"><label>截止时间<span class="hint">留空表示无期限</span></label><input type="datetime-local" id="fDue" value="${t.dueAt?t.dueAt+"T09:00":""}"><div class="err" id="eDue"></div></div>
     <div class="field"><label>优先级<span class="hint">数值越大任务次序越靠前</span></label><div class="score-row"><input type="range" id="fScore" min="0" max="10" step="1" value="${t.customScore}"><span class="score-val" id="scoreVal">${t.customScore}</span></div></div>
     <div class="field"><label>前置任务<span class="hint">按层级展示，全部完成后本任务才可执行</span></label><div class="opt-list dep-list" id="depList">${depOpts||'<div class="opt" style="color:var(--ink-3)">暂无可选任务</div>'}</div><div class="err" id="eDep"></div></div>
@@ -1002,9 +1039,9 @@ function openEdit(id){
     const title = $("#fTitle").value.trim();
     const dueRaw = $("#fDue").value;
     const deps = [...document.querySelectorAll("#depList input:checked")].map(el=>el.value);
-    const wasDone = t.status==="done";
-    const wantDone = isLeaf(t) ? $("#fDone").checked : wasDone;
-    $("#eTitle").textContent = ""; $("#eDone").textContent=""; $("#eDue").textContent=""; $("#eDep").textContent="";
+    const oldStatus = t.status;
+    const wantStatus = isLeaf(t) ? document.querySelector('input[name="fStatus"]:checked').value : oldStatus;
+    $("#eTitle").textContent = ""; $("#eStatus").textContent=""; $("#eDue").textContent=""; $("#eDep").textContent="";
     if(!title){ $("#eTitle").textContent="标题不能为空"; return; }
     if(title.length>200){ $("#eTitle").textContent="标题不能超过 200 字"; return; }
     if(dueRaw && dayDiff(dueRaw.slice(0,10))<0){ $("#eDue").textContent="请输入有效的未来时间"; return; }
@@ -1022,9 +1059,10 @@ function openEdit(id){
     }
     t.title=title; t.dueAt=dueRaw?dueRaw.slice(0,10):null;
     t.customScore=Number($("#fScore").value); t.dependsOn=deps;
-    if(wantDone!==wasDone) setStatusCascade(t, wantDone);
+    if(wantStatus!==oldStatus) setTaskStatus(t, wantStatus);
     save(); closeDrawer(); refreshBoth();
-    toast(wantDone!==wasDone ? (wantDone?"已标记为完成":"已恢复为待处理") : "已保存");
+    const statusMsg = {done:"已标记为完成", waiting:"已标记为等待别人", pending:"已恢复为待处理"};
+    toast(wantStatus!==oldStatus ? statusMsg[wantStatus] : "已保存");
   };
 }
 
@@ -1170,6 +1208,7 @@ function rowHTML(t, depth){
   let tag = "";
   if(t.status==="done") tag = "";
   else if(!isLeaf(t)) tag = `<span class="tag parent">子任务 ${kids.length} 项</span>`;
+  else if(isWaiting(t)) tag = `<span class="tag waiting">等待别人</span>`;
   else if(isBlocked(t)) tag = `<span class="tag blocked">等待前置</span>`;
   else tag = `<span class="tag leaf">可执行</span>`;
   if(t.deferDate===todayStr()) tag += `<span class="tag">今天不做</span>`;
@@ -1177,7 +1216,7 @@ function rowHTML(t, depth){
   const due = t.dueAt ? (dd===0 ? "今天到期" : dd<0 && t.status!=="done" ? `${t.dueAt}（逾期 ${-dd} 天）` : t.dueAt) : "—";
   return `<tr class="${t.status==='done'?'done':''}" data-id="${t.id}">
     <td><div class="task-cell"><span class="indent" style="width:${depth*16}px"></span><span class="state">${t.status==="done"?"✓":"○"}</span><span class="task-title">${esc(t.title)}</span>${tag}</div></td>
-    <td>${t.status==="done"?"已完成":"待处理"}</td>
+    <td>${t.status==="done"?"已完成":isWaiting(t)?"等待别人":"待处理"}</td>
     <td class="editable" data-quick="due" data-id="${t.id}" title="点击修改截止时间">${due}</td>
     <td class="num editable" data-quick="score" data-id="${t.id}" title="点击修改优先级">${t.customScore}</td>
     <td class="num" title="${scoreParts(t)}">${effectiveScore(t)}</td>
